@@ -98,13 +98,9 @@ const STEALTH_SCRIPT = `
   window.chrome = { runtime: {} };
   Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
   Object.defineProperty(navigator, 'languages', { get: () => ['id-ID', 'id', 'en-US', 'en'] });
-  const originalQuery = window.navigator.permissions?.query;
-  if (originalQuery) {
-    window.navigator.permissions.query = (parameters) =>
-      parameters.name === 'notifications'
-        ? Promise.resolve({ state: Notification.permission })
-        : originalQuery(parameters);
-  }
+  // NOTE: do NOT override navigator.permissions.query here. WhatsApp Web calls
+  // it and expects a real PermissionStatus; a plain Promise/object causes the
+  // "Unexpected error occurred. / Reload" crash screen on web.whatsapp.com.
 `
 
 export class BrowserAgent {
