@@ -311,25 +311,25 @@ Production deployment uses Docker Compose on a single Ubuntu VM: `nginx` (web + 
 ### 1. Prepare env
 
 ```bash
-cp .env.docker.example .env.docker
-# edit .env.docker: set LLM key, MYSQL_* passwords, ADMIN_PASSWORD (min 8 chars),
+cp .env.docker.example .env
+# edit .env: set LLM key, MYSQL_* passwords, ADMIN_PASSWORD (min 8 chars),
 # and set COOKIE_SECURE=true once served over HTTPS
 ```
 
-Backups of the original native-MySQL env files are kept locally as `.env.prod.backup` / `.env.dev.backup` (gitignored). `.env.docker` is also gitignored.
+Backups of the original native-MySQL env files are kept locally as `.env.prod.backup` / `.env.dev.backup` (gitignored). `.env` is also gitignored. Compose reads `.env` automatically for both variable interpolation (`HTTP_PORT`, `MYSQL_*`) and container env.
 
 ### 2. Build and start
 
 ```bash
-docker compose --env-file .env.docker up -d --build
-docker compose --env-file .env.docker ps
-docker compose --env-file .env.docker logs -f api worker
+docker compose up -d --build
+docker compose ps
+docker compose logs -f api worker
 ```
 
 On first start the API entrypoint runs `prisma migrate deploy` and automatically seeds the initial admin user from `ADMIN_USERNAME` / `ADMIN_PASSWORD` (set `ADMIN_RESET_PASSWORD=true` to update an existing user's password on next start). Manual seed:
 
 ```bash
-docker compose --env-file .env.docker exec api node dist/scripts/seed-auth.js
+docker compose exec api node dist/scripts/seed-auth.js
 ```
 
 All `/api/*` endpoints (except `/api/health` and `/api/auth/login`) require a session cookie. The web UI shows a login page; admins can sign out or use the sidebar **Restart Services** button.
@@ -356,10 +356,11 @@ The sidebar **Restart Services** button (admin only) posts to `/api/system/resta
 
 ### 6. HTTPS / production notes
 
-- Put TLS in front of Nginx (Certbot or upstream load balancer) and set `COOKIE_SECURE=true` in `.env.docker`.
+- Put TLS in front of Nginx (Certbot or upstream load balancer) and set `COOKIE_SECURE=true` in `.env`.
 - Do not expose MySQL/Redis ports (compose only publishes Nginx).
+- If you changed `MYSQL_*` after the `mysql-data` volume was already initialized, MySQL keeps the old user password. For a fresh local/dev DB reset with `docker compose down -v` (destructive) or update the password manually; this does not happen on a fresh VM volume.
 - Change the seeded admin password and the placeholder DB credentials before going live.
-- Manual photo processing inside Docker: `docker compose --env-file .env.docker exec api node dist/scripts/process-manual-photos.js`.
+- Manual photo processing inside Docker: `docker compose exec api node dist/scripts/process-manual-photos.js`.
 - Agent status keys use a TTL (`AGENT_STATUS_TTL_SEC`) and are refreshed every `AGENT_STATUS_POLL_INTERVAL_MS`; stale statuses reset on worker boot.
 
 ---
