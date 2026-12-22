@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import { TYPE_BADGE } from '@/lib/typeBadges'
@@ -293,8 +294,19 @@ export default function Import() {
 
       {state.step === 'parse' && state.parsed && state.selectedFile && (
         <div className="space-y-4">
-          <div className="rounded-lg border p-4 space-y-2">
-            <FileHeader file={state.selectedFile} />
+          <div className="rounded-lg border bg-card p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <FileHeader file={state.selectedFile} />
+              <button
+                type="button"
+                onClick={resetImport}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border hover:bg-accent disabled:opacity-50 shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </button>
+            </div>
             <p className="text-xs text-muted-foreground">
               {parseMutation.isPending ? 'Parsing file…' : `${state.parsed.totalRows} rows — ${state.parsed.headers.length} columns`}
             </p>
@@ -304,30 +316,36 @@ export default function Import() {
               ))}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (!state.parsed) return
-              mappingMutation.mutate({ headers: state.parsed.headers, sampleRows: state.parsed.sampleRows })
-            }}
-            disabled={isLoading || parseMutation.isPending}
-            className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
-          >
-            {isLoading ? `Asking ${modelName}…` : `Suggest Column Mapping with ${modelName}`}
-          </button>
-          <button
-            type="button"
-            onClick={resetImport}
-            className="text-sm text-muted-foreground hover:text-foreground underline-offset-2 hover:underline block"
-          >
-            Back
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!state.parsed) return
+                mappingMutation.mutate({ headers: state.parsed.headers, sampleRows: state.parsed.sampleRows })
+              }}
+              disabled={isLoading || parseMutation.isPending}
+              className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
+            >
+              {isLoading ? `Asking ${modelName}…` : `Suggest Column Mapping with ${modelName}`}
+            </button>
+          </div>
         </div>
       )}
 
       {state.step === 'mapping' && state.confirmedMapping && state.selectedFile && (
         <div className="space-y-4">
-          <FileHeader file={state.selectedFile} />
+          <div className="flex items-start justify-between gap-3">
+            <FileHeader file={state.selectedFile} />
+            <button
+              type="button"
+              onClick={() => setState((s) => ({ ...s, step: 'parse', confirmedMapping: undefined }))}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border hover:bg-accent disabled:opacity-50 shrink-0"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+          </div>
           <p className="text-sm font-medium">Confirm column mapping</p>
           <div className="rounded-lg border divide-y">
             {Object.entries(state.confirmedMapping).map(([field, header]) => (

@@ -115,9 +115,10 @@ function apiError(body: ApiBody): Error {
 
 async function runChat(
   prompt: string,
-  opts: { maxTokens: number; temperature: number },
+  opts: { maxTokens: number; temperature: number; system?: string },
 ): Promise<string> {
-  const system = 'You are a precise assistant. Output only the exact requested JSON. Do not include any reasoning, explanation, code blocks, or markdown formatting in your response.'
+  const system = opts.system
+    ?? 'You are a precise assistant. Output only the exact requested JSON. Do not include any reasoning, explanation, code blocks, or markdown formatting in your response.'
   try {
     const res = await fetch(apiUrl(), {
       method: 'POST',
@@ -325,19 +326,39 @@ jawaban rules:
 }
 
 export async function varyMessage(renderedMessage: string): Promise<string> {
-  const prompt = `You are a WhatsApp message variation assistant. Rewrite the message below with
-minor surface-level changes so it does not look identical to other messages in the same batch. Rules:
+  const prompt = `Rewrite the WhatsApp message below with minor surface-level changes so it does not look identical to other messages in the same batch. Rules:
 - Keep all {{variables}} and their values exactly as-is
 - Keep the meaning, tone, and language (Indonesian) identical
 - Only change: punctuation, minor word order, synonym swaps, spacing
 - The result must still sound natural and professional
-- Return ONLY the rewritten message text — no quotes, no explanation, no prefix
+- Return ONLY the rewritten message text — no quotes, no JSON, no explanation, no prefix
 
 Message:
 ${renderedMessage}`
 
   const raw = (
-    await runChat(prompt, { maxTokens: 8192, temperature: 0.4 })
+    await runChat(prompt, {
+      maxTokens: 8192,
+      temperature: 0.4,
+      system: 'You are a precise assistant. Follow the user instructions exactly. Output only the rewritten WhatsApp message text. Do not wrap it in JSON, quotes, code blocks, or markdown, and do not add any explanation or prefix.',
+    })
   ).trim()
-  return raw.replace(/^["']|["']$/g, "").trim()
+
+  let cleaned = raw
+    .replace(/^```(?:text|json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim()
+
+  // Defensive unwrap in case the model still returns {"message":"..."} / {"text":"..."}.
+  if (cleaned.startsWith('{')) {
+    try {
+      const obj = JSON.parse(cleaned) as Record<string, unknown>
+      const candidate = obj.message ?? obj.text ?? obj.varied ?? obj.result
+      if (typeof candidate === 'string') cleaned = candidate.trim()
+    } catch {
+      // Not valid JSON — keep the raw text.
+    }
+  }
+
+  return cleaned.replace(/^["']|["']$/g, '').trim()
 }
