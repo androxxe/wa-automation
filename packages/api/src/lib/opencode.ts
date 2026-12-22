@@ -2,8 +2,9 @@ import type { ColumnMapping, ReplyAnalysis } from "@aice/shared"
 import { randomUUID } from "node:crypto"
 
 const MODEL = process.env.OPCODE_MODEL ?? "deepseek-v4-flash"
-// Muse Spark speaks only the OpenAI Responses API — chat completions returns
-// 400 ModelProtocolUnsupported. Everything else stays on chat completions.
+// Legacy Muse Spark speaks only the OpenAI Responses API — chat completions
+// returns 400 ModelProtocolUnsupported. Everything else (incl. Muse Ember 1.1)
+// stays on chat completions.
 const USE_RESPONSES_API = /^muse-spark/.test(MODEL)
 const REASONING_EFFORT = process.env.OPCODE_REASONING_EFFORT ?? "low"
 const BASE_URL = "https://opencode.ai/zen/go/v1"
