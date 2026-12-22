@@ -93,6 +93,14 @@ const INTERSTITIAL_MAX_ROUNDS = 3
 const INTERSTITIAL_SETTLE_MS = 600
 const INTERSTITIAL_CLICK_TIMEOUT_MS = 3000
 
+// WhatsApp Web can take 10-30s+ to open a /send?phone chat under CPU load.
+// The old 15s timeout was racing the UI and turned valid numbers into
+// "TIDAK terdaftar" false negatives.
+const PHONE_CHECK_TIMEOUT_MS = Math.max(
+  15000,
+  parseInt(process.env.PHONE_CHECK_TIMEOUT_MS ?? '45000', 10),
+)
+
 const STEALTH_SCRIPT = `
   Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
   window.chrome = { runtime: {} };
@@ -924,11 +932,17 @@ export class BrowserAgent {
             id: runId,
             restrictionKeywords: RESTRICTION_KEYWORDS,
           },
-          { timeout: 15000, polling: 100 },
+          { timeout: PHONE_CHECK_TIMEOUT_MS, polling: 100 },
         )
         .catch(() => null)
 
-      const result = handle ? ((await handle.jsonValue()) as string) : null
+      if (!handle) {
+        throw new Error(
+          `Phone check timeout for ${phone}: WhatsApp did not load within ${PHONE_CHECK_TIMEOUT_MS}ms`,
+        )
+      }
+
+      const result = (await handle.jsonValue()) as string
 
       if (result === 'restricted') {
         throw new AccountRestrictedError()
@@ -938,7 +952,8 @@ export class BrowserAgent {
         await page.click('[data-animate-modal-popup="true"] button').catch(() => {})
         return false
       }
-      return result === 'registered'
+      if (result === 'registered') return true
+      throw new Error(`Unexpected phone check result for ${phone}: ${String(result)}`)
     })
   }
 
