@@ -463,6 +463,13 @@ export class BrowserAgent {
 
     await this.context.addInitScript(STEALTH_SCRIPT)
 
+    // Pre-grant the notifications permission so Chromium does not show its
+    // native "Allow notifications" prompt, which otherwise triggers WhatsApp
+    // Web's "Allow notifications / click Allow above" modal overlay.
+    await this.context
+      .grantPermissions(['notifications'], { origin: 'https://web.whatsapp.com' })
+      .catch(() => {})
+
     const pages = this.context.pages()
     this.page = pages.length > 0 ? pages[0] : await this.context.newPage()
 
