@@ -438,7 +438,11 @@ export class BrowserAgent {
 
     for (const lock of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
       const p = path.join(this.profilePath, lock)
-      if (fs.existsSync(p)) fs.rmSync(p, { force: true })
+      // rmSync directly: existsSync() returns false for dangling symlinks
+      // (e.g. SingletonLock -> "<old-container-hostname>-<pid>" after a
+      // container recreate), which left Chromium thinking the profile was
+      // still in use by another process.
+      try { fs.rmSync(p, { force: true }) } catch {}
     }
 
     this.context = await chromium.launchPersistentContext(this.profilePath, {
