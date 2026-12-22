@@ -6,8 +6,18 @@ import { buildCampaignReportXlsx, buildAllCampaignsReportXlsx, buildDepartmentRe
 import type { ReportXlsxOptions } from '../lib/report-xlsx'
 import { buildReportZip } from '../lib/archive'
 import type { ArchivePhoto } from '../lib/archive'
+import {
+  OutputFileError,
+  listOutputFiles,
+  resolveOutputFile,
+  sendOutputFilesZip,
+} from '../lib/output-files'
 
 const router: import('express').Router = Router()
+
+function pathBasename(p: string): string {
+  return p.split(/[\\/]/).pop() ?? 'download'
+}
 
 // `columns` query param: comma-separated and/or repeated. Returns undefined when
 // absent (all columns). Throws with 'No valid columns selected' when present but empty.
@@ -78,10 +88,44 @@ router.get('/responses', async (req, res) => {
 // POST /api/export/write
 router.post('/write', async (_req, res) => {
   try {
-    await writeOutputFiles()
-    res.json({ ok: true, data: null })
+    const filePath = await writeOutputFiles()
+    res.json({ ok: true, data: { path: filePath } })
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// GET /api/export/output-files — list generated CSV/XLSX files in OUTPUT_FOLDER
+router.get('/output-files', (_req, res) => {
+  try {
+    res.json({ ok: true, data: listOutputFiles() })
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// GET /api/export/output-files/download?path=... — download one generated file
+router.get('/output-files/download', (req, res) => {
+  const rel = typeof req.query.path === 'string' ? req.query.path : ''
+  try {
+    const abs = resolveOutputFile(rel)
+    res.download(abs, pathBasename(abs))
+  } catch (err) {
+    if (err instanceof OutputFileError) {
+      res.status(err.status).json({ ok: false, error: err.message })
+      return
+    }
+    res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// GET /api/export/output-files/download-all — zip all generated files
+router.get('/output-files/download-all', async (_req, res) => {
+  try {
+    await sendOutputFilesZip(res)
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ ok: false, error: String(err) })
+    else res.destroy()
   }
 })
 

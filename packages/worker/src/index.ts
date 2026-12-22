@@ -40,6 +40,22 @@ const REPLY_POLL_CONCURRENCY_DEFAULT = parseInt(process.env.REPLY_POLL_CONCURREN
 // dailySendCap, breakEvery, typeDelay are now per-agent (BrowserAgent fields).
 // Env vars remain as fallback defaults when an agent has no override.
 
+// ─── Process lifecycle / restart tracking ────────────────────────────────────
+const SYSTEM_COMMAND_CHANNEL = process.env.SYSTEM_COMMAND_CHANNEL ?? 'system:command'
+const SHUTDOWN_DRAIN_TIMEOUT_MS = Math.max(
+  1000,
+  parseInt(process.env.SHUTDOWN_DRAIN_TIMEOUT_MS ?? '35000', 10),
+)
+
+let shuttingDown = false
+let shutdownPromise: Promise<void> | null = null
+let inFlightManual = 0
+let inFlightRetry = 0
+
+// Track active BullMQ jobs across all queues (for safe graceful restarts).
+// Populated once the workers exist (see trackWorkerActive calls below).
+const activeByWorker = new Map<Worker, number>()
+
 // Per-agent session send counters (in-memory; reset on worker restart)
 const sessionSendCount = new Map<number, number>()
 
@@ -431,6 +447,41 @@ worker.on('error', (err) => {
   console.error('[worker] worker error:', err)
 })
 
+trackWorkerActive(worker)
+
+// ─── Worker lifecycle helpers ─────────────────────────────────────────────────
+
+function trackWorkerActive(w: Worker): void {
+  activeByWorker.set(w, 0)
+  const inc = () => activeByWorker.set(w, (activeByWorker.get(w) ?? 0) + 1)
+  const dec = () => activeByWorker.set(w, Math.max(0, (activeByWorker.get(w) ?? 0) - 1))
+  w.on('active', inc)
+  w.on('completed', dec)
+  w.on('failed', dec)
+}
+
+function hasActiveWork(): boolean {
+  for (const count of activeByWorker.values()) {
+    if (count > 0) return true
+  }
+  if (inFlightManual > 0 || inFlightRetry > 0) return true
+  return agentManager.getAllAgents().some(({ agent }) => agent.activeJobCount > 0)
+}
+
+async function pauseAllWorkers(doNotWaitActive: boolean): Promise<void> {
+  await Promise.allSettled([
+    worker.pause(doNotWaitActive),
+    phoneCheckWorker.pause(doNotWaitActive),
+    warmWorker.pause(doNotWaitActive),
+  ])
+}
+
+function resumeAllWorkers(): void {
+  try { worker.resume() } catch {}
+  try { phoneCheckWorker.resume() } catch {}
+  try { warmWorker.resume() } catch {}
+}
+
 // ─── Phone-check worker ───────────────────────────────────────────────────────
 
 const phoneCheckWorker = new Worker<PhoneCheckJob>(
@@ -476,6 +527,9 @@ phoneCheckWorker.on('failed', (job, err) => {
 phoneCheckWorker.on('error', (err) => {
   console.error('[phone-check] worker error:', err)
 })
+
+trackWorkerActive(phoneCheckWorker)
+trackWorkerActive(warmWorker)
 
 // ─── Reply polling ────────────────────────────────────────────────────────────
 
@@ -863,6 +917,7 @@ function startReplyPolling() {
   let _isPolling = false
 
   const poll = async () => {
+    if (shuttingDown) return
     if (_isPolling) {
       console.log('[poll] previous poll still running, skipping this tick')
       return
@@ -1117,6 +1172,20 @@ async function handleManualSend(cmd: ManualSendCommand): Promise<void> {
   const { requestId, phone, body, agentId, dryRun, messageId, replyId } = cmd
   const log = (msg: string) => console.log(`[manual-send:${requestId}] ${msg}`)
 
+  if (shuttingDown) {
+    log('blocked: service is restarting')
+    if (replyId) {
+      appendConversation(replyId, {
+        body,
+        sentAt: new Date().toISOString(),
+        status: 'BLOCKED',
+        requestId,
+        failReason: 'service is restarting',
+      }).catch(() => {})
+    }
+    return
+  }
+
   // Reply sends are interactions with already-engaged contacts — they bypass the
   // daily cap and working-hours gates (ban risk is low), but NEVER restricted agents.
   const bypass = Boolean(replyId)
@@ -1134,6 +1203,7 @@ async function handleManualSend(cmd: ManualSendCommand): Promise<void> {
     })
   }
 
+  inFlightManual++
   try {
     // Replies are hard-locked to the original agent — strict, never another account.
     const agent = await selectManualAgent(agentId, bypass && agentId !== undefined)
@@ -1223,6 +1293,8 @@ async function handleManualSend(cmd: ManualSendCommand): Promise<void> {
   } catch (err) {
     console.error(`[manual-send:${requestId}] unexpected error:`, err)
     recordOutcome('BLOCKED', { failReason: `unexpected error: ${String(err)}` })
+  } finally {
+    inFlightManual--
   }
 }
 
@@ -1231,6 +1303,7 @@ async function startManualSendListener(): Promise<void> {
   await sub.subscribe(MANUAL_SEND_CHANNEL)
   sub.on('message', (_channel, message) => {
     try {
+      if (shuttingDown) return
       const cmd = JSON.parse(message) as ManualSendCommand
       ;(async () => handleManualSend(cmd))().catch((err) =>
         console.error('[manual-send] handler error:', err),
@@ -1242,6 +1315,65 @@ async function startManualSendListener(): Promise<void> {
   console.log(`[worker] listening on ${MANUAL_SEND_CHANNEL} channel`)
 }
 
+// ─── System command listener (safe whole-process restart) ───────────────────
+
+async function publishRestartResult(requestId: string, payload: { ok: boolean; error?: string }): Promise<void> {
+  if (!requestId) return
+  await redis
+    .publish(`system:restart:result:${requestId}`, JSON.stringify(payload))
+    .catch((err) => console.error('[system] failed to publish restart result:', err))
+}
+
+async function handleSystemCommand(raw: string): Promise<void> {
+  let data: { cmd?: string; requestId?: string }
+  try {
+    data = JSON.parse(raw) as { cmd?: string; requestId?: string }
+  } catch {
+    console.error('[system] invalid command payload')
+    return
+  }
+  if (data.cmd !== 'restart') return
+  const requestId = data.requestId ?? ''
+
+  if (shuttingDown) {
+    await publishRestartResult(requestId, { ok: false, error: 'Restart already in progress' })
+    return
+  }
+
+  try {
+    // Stop accepting new jobs first, then check in-flight work.
+    await pauseAllWorkers(true)
+    if (hasActiveWork()) {
+      resumeAllWorkers()
+      await publishRestartResult(requestId, {
+        ok: false,
+        error: 'BUSY:Masih ada job aktif (kirim/polling/validasi). Tunggu selesai lalu coba restart lagi.',
+      })
+      return
+    }
+
+    shuttingDown = true
+    await publishRestartResult(requestId, { ok: true })
+    console.log('[system] restart accepted — shutting down worker gracefully')
+    setTimeout(() => {
+      void shutdown(0)
+    }, 150)
+  } catch (err) {
+    shuttingDown = false
+    resumeAllWorkers()
+    await publishRestartResult(requestId, { ok: false, error: String(err) })
+  }
+}
+
+async function startSystemCommandListener(): Promise<void> {
+  const sub = redis.duplicate()
+  await sub.subscribe(SYSTEM_COMMAND_CHANNEL)
+  sub.on('message', (_channel, message) => {
+    handleSystemCommand(message).catch((err) => console.error('[system] command error:', err))
+  })
+  console.log(`[worker] listening on ${SYSTEM_COMMAND_CHANNEL} channel`)
+}
+
 // ─── Startup ──────────────────────────────────────────────────────────────────
 
 async function startWarmCommandListener(): Promise<void> {
@@ -1249,6 +1381,7 @@ async function startWarmCommandListener(): Promise<void> {
   await sub.subscribe('warm:command')
   sub.on('message', (_channel, message) => {
     try {
+      if (shuttingDown) return
       const { cmd, sessionId } = JSON.parse(message) as { cmd: string; sessionId: string }
       if (cmd === 'start') {
         startWarmSession(sessionId).catch((err) =>
@@ -1361,6 +1494,7 @@ async function handleAgentRetry(cmd: AgentRetryCommand): Promise<void> {
     redis.publish(`agent:retry:result:${requestId}`, JSON.stringify(payload)).catch(() => {})
   }
 
+  inFlightRetry++
   try {
     const entry = agentManager.getAllAgents().find(({ agentId: id }) => id === agentId)
     if (!entry || entry.agent.status === 'disconnected') {
@@ -1427,6 +1561,8 @@ async function handleAgentRetry(cmd: AgentRetryCommand): Promise<void> {
   } catch (err) {
     console.error(`[agent-retry:${requestId}] error:`, err)
     reply({ ok: false, error: String(err) })
+  } finally {
+    inFlightRetry--
   }
 }
 
@@ -1487,6 +1623,7 @@ async function main() {
   await startManualSendListener()
   await startManualPollListener()
   await startAgentRetryListener()
+  await startSystemCommandListener()
 }
 
 main().catch((err) => {
@@ -1496,15 +1633,46 @@ main().catch((err) => {
 
 // ─── Graceful shutdown ────────────────────────────────────────────────────────
 
-async function shutdown() {
-  console.log('[worker] shutting down...')
-  await Promise.all([worker.close(), phoneCheckWorker.close(), warmWorker.close()])
-  await db.$disconnect()
-  redis.disconnect()
-  await agentManager.closeAll()
-  await sleep(2000)
-  process.exit(0)
+async function shutdown(exitCode = 0): Promise<void> {
+  if (shutdownPromise) return shutdownPromise
+  shuttingDown = true
+  shutdownPromise = (async () => {
+    console.log('[worker] shutting down...')
+    await pauseAllWorkers(true)
+
+    let drained = true
+    if (hasActiveWork()) {
+      const deadline = Date.now() + SHUTDOWN_DRAIN_TIMEOUT_MS
+      while (hasActiveWork() && Date.now() < deadline) {
+        await sleep(500)
+      }
+      drained = !hasActiveWork()
+      if (!drained) {
+        console.warn(
+          `[worker] drain timeout (${SHUTDOWN_DRAIN_TIMEOUT_MS}ms) — active job still running, forcing close`,
+        )
+      }
+    }
+
+    // IMPORTANT: close browsers and publish OFFLINE *before* disconnecting
+    // Redis/DB, otherwise the agent status stays stale and closeAll() cannot
+    // persist the OFFLINE state.
+    await agentManager.closeAll().catch((err) => {
+      console.error('[worker] agentManager.closeAll failed:', err)
+    })
+
+    await Promise.allSettled([
+      worker.close(!drained),
+      phoneCheckWorker.close(!drained),
+      warmWorker.close(!drained),
+    ])
+    await db.$disconnect().catch(() => {})
+    redis.disconnect()
+    await sleep(300)
+    process.exit(exitCode)
+  })()
+  return shutdownPromise
 }
 
-process.on('SIGINT',  shutdown)
-process.on('SIGTERM', shutdown)
+process.on('SIGINT',  () => { void shutdown(0) })
+process.on('SIGTERM', () => { void shutdown(0) })

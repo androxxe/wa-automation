@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx'
 import type { ContactTypeTree, DepartmentTree, AreaFile, ParsedSheet, ContactType } from '@aice/shared'
 import { CONTACT_TYPES } from '@aice/shared'
 
-const DATA_FOLDER = process.env.DATA_FOLDER ?? ''
+const DATA_FOLDER = process.env.DATA_FOLDER ? path.resolve(process.env.DATA_FOLDER) : ''
 
 const VALID_TYPES: readonly ContactType[] = CONTACT_TYPES
 
@@ -67,7 +67,8 @@ function scanDepartments(basePath: string, contactType: ContactType): Department
     const deptPath = path.join(basePath, entry.name)
     const areas    = scanAreas(deptPath, contactType)
     if (areas.length > 0) {
-      departments.push({ name: entry.name, path: deptPath, areas })
+      const relPath = path.relative(DATA_FOLDER, deptPath).replace(/\\/g, '/')
+      departments.push({ name: entry.name, path: relPath, areas })
     }
   }
 
@@ -82,12 +83,16 @@ function scanAreas(deptPath: string, contactType: ContactType): AreaFile[] {
       if (f.name.startsWith('.') || f.name.startsWith('~$') || f.name.startsWith('.~')) return false
       return true
     })
-    .map((f) => ({
-      name:        path.basename(f.name, '.xlsx'),
-      fileName:    f.name,
-      filePath:    path.join(deptPath, f.name),
-      contactType,
-    }))
+    .map((f) => {
+      const absPath = path.join(deptPath, f.name)
+      const rel = path.relative(DATA_FOLDER, absPath).replace(/\\/g, '/')
+      return {
+        name:        path.basename(f.name, '.xlsx'),
+        fileName:    f.name,
+        fileId:      `data:${rel}`,
+        contactType,
+      }
+    })
 }
 
 // ─── Header-row detection ─────────────────────────────────────────────────────
@@ -164,8 +169,15 @@ function sheetToRows(sheet: XLSX.WorkSheet): Record<string, unknown>[] {
  * Tries to find the most relevant sheet: prefers "Sheet1" if it exists,
  * otherwise selects the sheet with the most data that isn't empty.
  */
+function readWorkbook(filePath: string): XLSX.WorkBook {
+  if (path.extname(filePath).toLowerCase() === '.csv') {
+    return XLSX.read(fs.readFileSync(filePath, 'utf-8'), { type: 'string' })
+  }
+  return XLSX.readFile(filePath)
+}
+
 export function parseSheet(filePath: string): ParsedSheet {
-  const workbook = XLSX.readFile(filePath)
+  const workbook = readWorkbook(filePath)
   
   // Try to find Sheet1 first, as it often contains the actual data
   let sheetName = workbook.SheetNames[0]
@@ -193,7 +205,7 @@ export function parseSheetWithMapping(
   filePath: string,
   mapping: Record<string, string>,
 ): Record<string, unknown>[] {
-  const workbook = XLSX.readFile(filePath)
+  const workbook = readWorkbook(filePath)
   
   // Try to find Sheet1 first, as it often contains the actual data
   let sheetName = workbook.SheetNames[0]

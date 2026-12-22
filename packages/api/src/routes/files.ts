@@ -1,14 +1,30 @@
-import { Router } from 'express'
+import path from 'node:path'
+import express, { Router } from 'express'
 import { z } from 'zod'
 import { scanDataFolder, parseSheet, parseSheetWithMapping } from '../lib/excel'
 import { normalizePhone } from '../lib/phone'
 import { db } from '../lib/db'
+import {
+  FileRefError,
+  resolveFileRef,
+  saveUploadedFile,
+} from '../lib/file-store'
 import type { ContactType } from '@aice/shared'
 import { CONTACT_TYPES } from '@aice/shared'
 
 const router: import('express').Router = Router()
 
-// GET /api/files/scan — 3-level tree: type → dept → area
+const MAX_UPLOAD_MB = Math.max(1, parseInt(process.env.MAX_UPLOAD_MB ?? '50', 10))
+
+function handleFileError(res: import('express').Response, err: unknown): void {
+  if (err instanceof FileRefError) {
+    res.status(err.status).json({ ok: false, error: err.message })
+    return
+  }
+  res.status(500).json({ ok: false, error: String(err) })
+}
+
+// GET /api/files/scan — 3-level tree: type → dept → area (opaque fileId refs)
 router.get('/scan', (_req, res) => {
   try {
     const tree = scanDataFolder()
@@ -52,22 +68,69 @@ router.get('/areas', async (_req, res) => {
   }
 })
 
-// POST /api/files/parse
+// POST /api/files/upload — browser upload from the user's computer.
+// Body: raw file bytes (application/octet-stream), filename in ?filename= or X-File-Name.
+const rawBodyParser = express.raw({ type: () => true, limit: `${MAX_UPLOAD_MB}mb` })
+
+router.post(
+  '/upload',
+  (req, res, next) => {
+    rawBodyParser(req, res, (err: unknown) => {
+      if (err) {
+        const e = err as { type?: string; message?: string }
+        if (e.type === 'entity.too.large') {
+          res.status(413).json({ ok: false, error: `File is too large (max ${MAX_UPLOAD_MB} MB)` })
+          return
+        }
+        res.status(400).json({ ok: false, error: e.message ?? 'Invalid upload body' })
+        return
+      }
+      next()
+    })
+  },
+  (req, res) => {
+    try {
+      const queryName = typeof req.query.filename === 'string' ? req.query.filename : ''
+      const headerName = req.headers['x-file-name']
+      const originalName = queryName || (typeof headerName === 'string' ? decodeURIComponent(headerName) : '')
+      if (!originalName) {
+        res.status(400).json({ ok: false, error: 'filename is required' })
+        return
+      }
+      if (!Buffer.isBuffer(req.body)) {
+        res.status(400).json({ ok: false, error: 'File body is required' })
+        return
+      }
+      const info = saveUploadedFile(originalName, req.body)
+      res.status(201).json({ ok: true, data: info })
+    } catch (err) {
+      handleFileError(res, err)
+    }
+  },
+)
+
+// POST /api/files/parse — accepts opaque fileId (upload:... or data:...)
+const ParseBody = z.object({ fileId: z.string().min(1) })
+
 router.post('/parse', (req, res) => {
-  const { filePath } = req.body as { filePath: string }
-  if (!filePath) { res.status(400).json({ ok: false, error: 'filePath is required' }); return }
+  const parsed = ParseBody.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: 'fileId is required' })
+    return
+  }
   try {
-    res.json({ ok: true, data: parseSheet(filePath) })
+    const ref = resolveFileRef(parsed.data.fileId)
+    res.json({ ok: true, data: parseSheet(ref.absPath) })
   } catch (err) {
-    res.status(500).json({ ok: false, error: String(err) })
+    handleFileError(res, err)
   }
 })
 
 // POST /api/files/import
 const ImportBody = z.object({
-  filePath:       z.string(),
-  departmentName: z.string(),
-  areaName:       z.string(),
+  fileId:         z.string().min(1),
+  departmentName: z.string().min(1),
+  areaName:       z.string().min(1),
   contactType:    z.enum(CONTACT_TYPES),
   mapping: z.object({
     phone:          z.string().nullable(),
@@ -87,13 +150,21 @@ router.post('/import', async (req, res) => {
     return
   }
 
-  const { filePath, departmentName, areaName, contactType, mapping } = parsed.data
+  const { fileId, departmentName, areaName, contactType, mapping } = parsed.data
 
   try {
+    const ref = resolveFileRef(fileId)
+    const storedPath = ref.kind === 'data'
+      ? fileId.slice('data:'.length)
+      : ref.displayName
+    const sourcePath = ref.kind === 'data'
+      ? path.dirname(storedPath).replace(/\\/g, '/')
+      : 'uploads'
+
     const department = await db.department.upsert({
       where:  { name: departmentName },
       update: {},
-      create: { name: departmentName, path: filePath.split('/').slice(0, -1).join('/') },
+      create: { name: departmentName, path: sourcePath },
     })
 
     const area = await db.area.upsert({
@@ -104,18 +175,18 @@ router.post('/import', async (req, res) => {
           contactType,
         },
       },
-      update: { columnMapping: mapping, filePath },
+      update: { columnMapping: mapping, filePath: storedPath },
       create: {
         name:         areaName,
         contactType,
-        fileName:     filePath.split('/').pop() ?? areaName,
-        filePath,
+        fileName:     ref.displayName,
+        filePath:     storedPath,
         columnMapping: mapping,
         departmentId:  department.id,
       },
     })
 
-    const rows = parseSheetWithMapping(filePath, mapping as Record<string, string>)
+    const rows = parseSheetWithMapping(ref.absPath, mapping as Record<string, string>)
 
     let imported = 0, invalid = 0, duplicates = 0
 
@@ -166,7 +237,7 @@ router.post('/import', async (req, res) => {
 
     res.json({ ok: true, data: { imported, invalid, duplicates } })
   } catch (err) {
-    res.status(500).json({ ok: false, error: String(err) })
+    handleFileError(res, err)
   }
 })
 

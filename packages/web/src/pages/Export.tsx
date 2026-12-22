@@ -10,6 +10,13 @@ interface Campaign {
   campaignType: string
 }
 
+interface OutputFileInfo {
+  path:       string
+  name:       string
+  size:       number
+  modifiedAt: string
+}
+
 const CATEGORIES = ['confirmed', 'denied', 'question', 'unclear', 'invalid', 'other', '']
 const CATEGORY_LABELS: Record<string, string> = {
   confirmed: 'Confirmed',
@@ -113,6 +120,32 @@ export default function Export() {
     queryKey: ['campaigns'],
     queryFn: () => apiFetch<Campaign[]>('/api/campaigns'),
   })
+
+  const { data: outputFiles = [], refetch: refetchOutputFiles } = useQuery<OutputFileInfo[]>({
+    queryKey: ['output-files'],
+    queryFn:  () => apiFetch<OutputFileInfo[]>('/api/export/output-files'),
+  })
+  const [regeneratingReports, setRegeneratingReports] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
+
+  async function handleRegenerateReports() {
+    setRegeneratingReports(true)
+    setReportError(null)
+    try {
+      await apiFetch('/api/export/report', { method: 'POST', body: JSON.stringify({}) })
+      await refetchOutputFiles()
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setRegeneratingReports(false)
+    }
+  }
+
+  function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+  }
 
   // Get unique months and types from campaigns
   const months = Array.from(new Set(campaigns.map((c) => c.bulan))).sort()
@@ -636,6 +669,66 @@ export default function Export() {
         >
           {downloading ? 'Generating…' : fileFormat === 'zip' ? 'Download ZIP Report' : 'Download XLSX Report'}
         </button>
+      </div>
+
+      {/* Generated server files */}
+      <div className="rounded-lg border bg-card p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-semibold text-sm">Generated Report Files (Server)</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              CSV/XLSX yang dibuat otomatis oleh worker. Semua bisa diunduh dari browser ini.
+            </p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRegenerateReports}
+              disabled={regeneratingReports}
+              className="text-xs px-3 py-1.5 rounded-md border hover:bg-accent disabled:opacity-50"
+            >
+              {regeneratingReports ? 'Regenerating…' : 'Regenerate CSV reports'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { void refetchOutputFiles() }}
+              className="text-xs px-3 py-1.5 rounded-md border hover:bg-accent"
+            >
+              Refresh
+            </button>
+            <a
+              href="/api/export/output-files/download-all"
+              className={`text-xs px-3 py-1.5 rounded-md border hover:bg-accent ${outputFiles.length === 0 ? 'pointer-events-none opacity-50' : ''}`}
+            >
+              Download all (.zip)
+            </a>
+          </div>
+        </div>
+        {reportError && (
+          <p className="text-xs text-destructive">{reportError}</p>
+        )}
+        {outputFiles.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Belum ada file report yang dihasilkan.</p>
+        ) : (
+          <div className="rounded-md border divide-y max-h-72 overflow-y-auto">
+            {outputFiles.map((f) => (
+              <div key={f.path} className="flex items-center gap-3 px-3 py-2 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium truncate">{f.path}</p>
+                  <p className="text-muted-foreground">
+                    {formatSize(f.size)} · {new Date(f.modifiedAt).toLocaleString()}
+                  </p>
+                </div>
+                <a
+                  href={`/api/export/output-files/download?path=${encodeURIComponent(f.path)}`}
+                  className="shrink-0 px-3 py-1 rounded-md border hover:bg-accent"
+                >
+                  Download
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Export Info */}

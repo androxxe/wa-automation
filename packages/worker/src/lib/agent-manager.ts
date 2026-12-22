@@ -9,6 +9,21 @@ const qrRedisKey = (agentId: number) => `agent:${agentId}:qr`
 
 const screenshotRedisKey = (agentId: number) => `agent:${agentId}:screenshot`
 
+const activeJobsRedisKey = (agentId: number) => `agent:${agentId}:active_jobs`
+
+// Status keys expire automatically so a crashed/killed worker can never leave
+// the UI showing a stale ONLINE/QR status forever. The status poll refreshes it.
+const AGENT_STATUS_TTL_SEC = Math.max(
+  30,
+  parseInt(process.env.AGENT_STATUS_TTL_SEC ?? "180", 10),
+)
+
+// Poll cadence for live agent status/active-job refresh (was 60s — caused stale UI).
+const AGENT_STATUS_POLL_INTERVAL_MS = Math.max(
+  3000,
+  parseInt(process.env.AGENT_STATUS_POLL_INTERVAL_MS ?? "15000", 10),
+)
+
 // Cadence for periodic screenshot captures (the Agents UI can also request an
 // immediate capture on demand via the 'screenshot' browser command).
 const AGENT_SCREENSHOT_INTERVAL_MS = parseInt(
@@ -23,6 +38,7 @@ export class AgentManager {
   private agents = new Map<number, BrowserAgent>()
   private redis!: IORedis
   private lastScreenshotAt = new Map<number, number>()
+  private lastStatuses = new Map<number, AgentStatus>()
 
   // ─── Init ────────────────────────────────────────────────────────────────
 
@@ -36,6 +52,19 @@ export class AgentManager {
         "[agent-manager] no agents configured — create one via the Agents UI",
       )
     }
+
+    // Reset stale statuses on boot — whatever was published before a crash or
+    // restart is not trustworthy until the browsers actually launch again.
+    await db.agent.updateMany({ data: { status: "OFFLINE" } }).catch(() => {})
+    const bootPipe = this.redis.pipeline()
+    for (const row of dbAgents) {
+      bootPipe.set(redisKey(row.id), "OFFLINE", "EX", AGENT_STATUS_TTL_SEC)
+      bootPipe.set(activeJobsRedisKey(row.id), "0", "EX", AGENT_STATUS_TTL_SEC)
+      bootPipe.del(screenshotRedisKey(row.id))
+      bootPipe.del(qrRedisKey(row.id))
+      this.lastStatuses.set(row.id, "OFFLINE")
+    }
+    await bootPipe.exec().catch(() => {})
 
     for (const row of dbAgents) {
       this._register(
@@ -302,74 +331,97 @@ export class AgentManager {
   }
 
   async startPollingStatus(): Promise<void> {
-    setInterval(async () => {
-      for (const [agentId, agent] of this.agents.entries()) {
-        const prev = agent.status
-        await agent.getStatus()
-        // DB restriction state overrides DOM detection — the restriction banner
-        // only appears on new-chat attempts, so a restricted account can still
-        // look "connected" on existing chats. Keep publishing RESTRICTED while
-        // restrictedUntil is in the future (persists across worker restarts).
-        const restricted = await this.isRestricted(agentId)
-        const status = restricted ? "RESTRICTED" : this._mapBrowserStatus(agent.status)
-        await this._setStatus(agentId, status)
-
-        // Publish screenshot for all states except disconnected
-        // (show preview during loading, QR, and normal online operation).
-        // Capture on status change (always) or when the interval has elapsed —
-        // the Agents UI can request an immediate capture via the 'screenshot'
-        // browser command instead of waiting for the next tick.
-        const due = (this.lastScreenshotAt.get(agentId) ?? 0) + AGENT_SCREENSHOT_INTERVAL_MS <= Date.now()
-        if (agent.status !== "disconnected" && (prev !== agent.status || due)) {
-          this.lastScreenshotAt.set(agentId, Date.now())
-          const screenshot = await agent.screenshot()
-          if (screenshot) {
+    let polling = false
+    const tick = async () => {
+      if (polling) return
+      polling = true
+      try {
+        for (const [agentId, agent] of this.agents.entries()) {
+          try {
+            const prev = agent.status
+            await agent.getStatus()
+            // DB restriction state overrides DOM detection — the restriction banner
+            // only appears on new-chat attempts, so a restricted account can still
+            // look "connected" on existing chats. Keep publishing RESTRICTED while
+            // restrictedUntil is in the future (persists across worker restarts).
+            const restricted = await this.isRestricted(agentId)
+            const status = restricted ? "RESTRICTED" : this._mapBrowserStatus(agent.status)
+            await this._setStatus(agentId, status)
             await this.redis.set(
-              screenshotRedisKey(agentId),
-              screenshot,
+              activeJobsRedisKey(agentId),
+              String(agent.activeJobCount),
               "EX",
-              SCREENSHOT_TTL_SEC,
+              AGENT_STATUS_TTL_SEC,
             )
-            if (agent.status === "qr" || agent.status === "loading") {
+
+            // Publish screenshot for all states except disconnected
+            // (show preview during loading, QR, and normal online operation).
+            // Capture on status change (always) or when the interval has elapsed —
+            // the Agents UI can request an immediate capture via the 'screenshot'
+            // browser command instead of waiting for the next tick.
+            const due = (this.lastScreenshotAt.get(agentId) ?? 0) + AGENT_SCREENSHOT_INTERVAL_MS <= Date.now()
+            if (agent.status !== "disconnected" && (prev !== agent.status || due)) {
+              this.lastScreenshotAt.set(agentId, Date.now())
+              const screenshot = await agent.screenshot()
+              if (screenshot) {
+                await this.redis.set(
+                  screenshotRedisKey(agentId),
+                  screenshot,
+                  "EX",
+                  SCREENSHOT_TTL_SEC,
+                )
+                if (agent.status === "qr" || agent.status === "loading") {
+                  console.log(
+                    `[agent:${agentId}] screenshot captured (${agent.status}, ${screenshot.length} bytes)`,
+                  )
+                }
+              } else {
+                await this.redis.del(screenshotRedisKey(agentId))
+                if (agent.status === "qr" || agent.status === "loading") {
+                  console.warn(
+                    `[agent:${agentId}] screenshot failed (${agent.status})`,
+                  )
+                }
+              }
+            }
+
+            if (prev !== agent.status) {
               console.log(
-                `[agent:${agentId}] screenshot captured (${agent.status}, ${screenshot.length} bytes)`,
+                `[agent:${agentId}] status changed: ${prev} → ${agent.status}`,
               )
             }
-          } else {
-            await this.redis.del(screenshotRedisKey(agentId))
-            if (agent.status === "qr" || agent.status === "loading") {
-              console.warn(
-                `[agent:${agentId}] screenshot failed (${agent.status})`,
-              )
+
+            // QR crop fallback — refresh every poll cycle while QR visible;
+            // clear stale QR key once the agent leaves the qr state.
+            if (agent.status === "qr") {
+              const qr = await agent.qrScreenshot()
+              if (qr) await this.redis.set(qrRedisKey(agentId), qr, "EX", 30)
+            } else {
+              await this.redis.del(qrRedisKey(agentId))
             }
+          } catch (err) {
+            console.error(`[agent:${agentId}] status poll error:`, err)
           }
         }
-
-        if (prev !== agent.status) {
-          console.log(
-            `[agent:${agentId}] status changed: ${prev} → ${agent.status}`,
-          )
-        }
-
-        // QR crop fallback — refresh every poll cycle while QR visible;
-        // clear stale QR key once the agent leaves the qr state.
-        if (agent.status === "qr") {
-          const qr = await agent.qrScreenshot()
-          if (qr) await this.redis.set(qrRedisKey(agentId), qr, "EX", 30)
-        } else {
-          await this.redis.del(qrRedisKey(agentId))
-        }
+      } finally {
+        polling = false
       }
-    }, 60000)
+    }
+    const timer = setInterval(() => { tick().catch(() => {}) }, AGENT_STATUS_POLL_INTERVAL_MS)
+    timer.unref?.()
   }
 
   // ─── Shutdown ────────────────────────────────────────────────────────────
 
   async closeAll(): Promise<void> {
     for (const [agentId, agent] of this.agents.entries()) {
-      await agent.close()
-      await this._setStatus(agentId, "OFFLINE")
-      await this.redis.del(qrRedisKey(agentId))
+      await agent.close().catch((err) => {
+        console.warn(`[agent:${agentId}] close failed:`, err)
+      })
+      await this._setStatus(agentId, "OFFLINE").catch(() => {})
+      await this.redis.del(qrRedisKey(agentId)).catch(() => {})
+      await this.redis.del(screenshotRedisKey(agentId)).catch(() => {})
+      await this.redis.set(activeJobsRedisKey(agentId), "0", "EX", AGENT_STATUS_TTL_SEC).catch(() => {})
     }
   }
 
@@ -379,7 +431,9 @@ export class AgentManager {
     agentId: number,
     status: AgentStatus,
   ): Promise<void> {
-    await this.redis.set(redisKey(agentId), status)
+    await this.redis.set(redisKey(agentId), status, "EX", AGENT_STATUS_TTL_SEC)
+    if (this.lastStatuses.get(agentId) === status) return
+    this.lastStatuses.set(agentId, status)
     await db.agent
       .update({ where: { id: agentId }, data: { status } })
       .catch(() => {})

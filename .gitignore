@@ -63,3 +63,12 @@ redis/data-dev/
 
 data-input-dev/
 data-input/
+
+# Env backups & docker env
+.env.*.backup
+.env.docker
+
+# Docker persistent storage (bind mounts)
+storage/
+uploads/
+packages/api/uploads/

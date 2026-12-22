@@ -6,7 +6,7 @@
     "dev": "tsx --env-file=../../.env.dev src/index.ts",
     "build": "tsc",
     "start": "node --env-file=../../.env.prod dist/index.js",
-    "postinstall": "playwright install chromium"
+    "postinstall": "node -e \"if (!process.env.AICE_SKIP_PLAYWRIGHT_INSTALL) require('child_process').execSync('playwright install chromium', { stdio: 'inherit', shell: true })\""
   },
   "dependencies": {
     "@aice/shared": "workspace:*",

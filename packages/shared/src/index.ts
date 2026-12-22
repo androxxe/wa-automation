@@ -191,8 +191,14 @@ export type ApiResponse<T> = ApiOk<T> | ApiError
 export interface AreaFile {
   name:        string  // "Aceh Barat"
   fileName:    string  // "Aceh Barat.xlsx"
-  filePath:    string
+  fileId:      string  // opaque reference: "data:<relative path>" | "upload:<uuid>.<ext>"
   contactType: ContactType
+}
+
+export interface UploadedFileInfo {
+  fileId:   string
+  fileName: string
+  size:     number
 }
 
 export interface DepartmentTree {

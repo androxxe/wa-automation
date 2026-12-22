@@ -85,17 +85,20 @@ export async function buildResponseWorkbook(filters: {
 }
 
 /**
- * Write per-department/area xlsx files to OUTPUT_FOLDER.
+ * Write the daily responses xlsx to OUTPUT_FOLDER.
+ * Returns the relative path inside OUTPUT_FOLDER so the API/UI can link to it.
  */
-export async function writeOutputFiles(): Promise<void> {
+export async function writeOutputFiles(): Promise<string> {
   if (!OUTPUT_FOLDER) throw new Error('OUTPUT_FOLDER is not set')
 
   const today = new Date().toISOString().slice(0, 10)
-  const dailyPath = path.join(OUTPUT_FOLDER, `responses_${today}.xlsx`)
+  const filename = `responses_${today}.xlsx`
+  const dailyPath = path.join(OUTPUT_FOLDER, filename)
 
   const buffer = await buildResponseWorkbook({})
   fs.mkdirSync(OUTPUT_FOLDER, { recursive: true })
-  fs.writeFileSync(dailyPath, buffer)
-
-  // TODO: also write per-department files
+  const tmpPath = `${dailyPath}.tmp-${process.pid}`
+  fs.writeFileSync(tmpPath, buffer)
+  fs.renameSync(tmpPath, dailyPath)
+  return filename
 }

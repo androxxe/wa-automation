@@ -323,13 +323,19 @@ function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaig
             type="button"
             className="w-full text-left text-sm px-3 py-2 rounded hover:bg-accent"
             onClick={() => {
-              apiFetch('/api/export/write', { method: 'POST' })
-                .then(() => alert('Files written to OUTPUT_FOLDER'))
-                .catch(console.error)
+              apiFetch<{ path: string }>('/api/export/write', { method: 'POST' })
+                .then(({ path }) => {
+                  const a = document.createElement('a')
+                  a.href = `/api/export/output-files/download?path=${encodeURIComponent(path)}`
+                  document.body.appendChild(a)
+                  a.click()
+                  document.body.removeChild(a)
+                })
+                .catch((err) => alert(`Generate failed: ${err instanceof Error ? err.message : String(err)}`))
               setOpen(false)
             }}
           >
-            Write to Output Folder
+            Generate &amp; download responses XLSX
           </button>
           <div className="border-t my-1" />
           {/* Per-campaign report */}

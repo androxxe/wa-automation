@@ -1,5 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from '@/lib/auth'
 import Layout from '@/components/layout/Layout'
+import Login from '@/pages/Login'
 import Dashboard from '@/pages/Dashboard'
 import Import from '@/pages/Import'
 import Contacts from '@/pages/Contacts'
@@ -14,6 +16,18 @@ import Export from '@/pages/Export'
 import Settings from '@/pages/Settings'
 
 export default function App() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    )
+  }
+
+  if (!user) return <Login />
+
   return (
     <Routes>
       <Route element={<Layout />}>

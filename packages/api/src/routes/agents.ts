@@ -23,7 +23,15 @@ async function agentWithLiveStatus(agentId: number) {
   const activeJobs  = parseInt((await redis.get(`agent:${agentId}:active_jobs`)) ?? '0', 10)
   const log         = await db.dailySendLog.findUnique({ where: { agentId_date: { agentId, date: localDateKey() } } })
   const sentToday   = log?.count ?? 0
-  return { ...agent, status, screenshot, activeJobCount: activeJobs, sentToday }
+  const { department, ...rest } = agent
+  return {
+    ...rest,
+    departmentName: department?.name ?? null,
+    status,
+    screenshot,
+    activeJobCount: activeJobs,
+    sentToday,
+  }
 }
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
@@ -43,7 +51,15 @@ router.get('/', async (_req, res) => {
         const activeJobs = parseInt((await redis.get(`agent:${a.id}:active_jobs`)) ?? '0', 10)
         const log        = await db.dailySendLog.findUnique({ where: { agentId_date: { agentId: a.id, date: today } } })
         const sentToday  = log?.count ?? 0
-        return { ...a, status, screenshot, activeJobCount: activeJobs, sentToday }
+        const { department, ...rest } = a
+        return {
+          ...rest,
+          departmentName: department?.name ?? null,
+          status,
+          screenshot,
+          activeJobCount: activeJobs,
+          sentToday,
+        }
       }),
     )
     res.json({ ok: true, data: withStatus })

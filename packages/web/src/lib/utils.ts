@@ -21,11 +21,25 @@ export async function apiFetchEnvelope<T, M = Record<string, unknown>>(
   path: string,
   init?: RequestInit,
 ): Promise<{ data: T } & M> {
+  const headers = new Headers(init?.headers)
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
+  if (init?.body !== undefined && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
     ...init,
+    headers,
+    credentials: 'include',
   })
-  const json = await res.json()
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    if (window.location.pathname !== '/login') window.location.assign('/login')
+    throw new Error('Unauthorized')
+  }
+  const json = await res.json().catch(() => ({ ok: false, error: res.statusText })) as {
+    ok: boolean
+    error?: string
+    data: T
+  } & M
   if (!json.ok) throw new Error(json.error ?? 'API error')
-  return json as { data: T } & M
+  return json
 }

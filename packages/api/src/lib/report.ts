@@ -67,9 +67,7 @@ export async function generateAreaReport(
     const kategori  = reply?.claudeCategory ?? ''
     const isInvalid = reply?.claudeCategory === 'invalid'
     const status    = isInvalid ? '⚠ Invalid' : (reply != null ? 'Valid' : '')
-    const screenshot = reply?.screenshotPath
-      ? path.join(OUTPUT_FOLDER, reply.screenshotPath)
-      : ''
+    const screenshot = reply?.screenshotPath ?? ''
 
     return {
       namaToko:    contact.storeName,
@@ -104,7 +102,9 @@ export async function generateAreaReport(
     ].join(','),
   )
 
-  fs.writeFileSync(csvPath, [header, ...lines].join('\n'), 'utf-8')
+  const tmpPath = `${csvPath}.tmp-${process.pid}`
+  fs.writeFileSync(tmpPath, [header, ...lines].join('\n'), 'utf-8')
+  fs.renameSync(tmpPath, csvPath)
   console.log(`[report] ${rows.length} row(s) → ${csvPath}`)
   return csvPath
 }

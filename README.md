@@ -304,6 +304,66 @@ pnpm db:studio
 
 ---
 
+## Docker Deployment (VPS)
+
+Production deployment uses Docker Compose on a single Ubuntu VM: `nginx` (web + `/api` reverse proxy), `api`, `worker` (Playwright Chromium + Xvfb), `mysql`, and `redis`.
+
+### 1. Prepare env
+
+```bash
+cp .env.docker.example .env.docker
+# edit .env.docker: set LLM key, MYSQL_* passwords, ADMIN_PASSWORD (min 8 chars),
+# and set COOKIE_SECURE=true once served over HTTPS
+```
+
+Backups of the original native-MySQL env files are kept locally as `.env.prod.backup` / `.env.dev.backup` (gitignored). `.env.docker` is also gitignored.
+
+### 2. Build and start
+
+```bash
+docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker ps
+docker compose --env-file .env.docker logs -f api worker
+```
+
+On first start the API entrypoint runs `prisma migrate deploy` and automatically seeds the initial admin user from `ADMIN_USERNAME` / `ADMIN_PASSWORD` (set `ADMIN_RESET_PASSWORD=true` to update an existing user's password on next start). Manual seed:
+
+```bash
+docker compose --env-file .env.docker exec api node dist/scripts/seed-auth.js
+```
+
+All `/api/*` endpoints (except `/api/health` and `/api/auth/login`) require a session cookie. The web UI shows a login page; admins can sign out or use the sidebar **Restart Services** button.
+
+### 3. Storage layout
+
+Bind mounts under `./storage/`:
+- `storage/data` → `DATA_FOLDER`
+- `storage/uploads` → `UPLOADS_FOLDER` (browser-uploaded xlsx/xls/csv)
+- `storage/output` → `OUTPUT_FOLDER` (reports + reply screenshots)
+- `storage/profiles` → `BROWSER_PROFILE_PATH` (WhatsApp Web Chromium profiles)
+- `storage/manual-photos` → `MANUAL_PHOTOS_FOLDER`
+
+MySQL/Redis use named Docker volumes (`mysql-data`, `redis-data`). Back up `storage/` and the MySQL volume.
+
+### 4. File input/output UX
+
+- **Import**: upload `.xlsx/.xls/.csv` directly from the browser (`POST /api/files/upload`); files are stored under opaque `fileId`s in `UPLOADS_FOLDER`. Server-folder scan still works as an admin/legacy option.
+- **Export**: existing XLSX/ZIP report downloads stream to the browser. Generated CSV/XLSX files in `OUTPUT_FOLDER` are listed on the Export page with individual download links and a **Download all (.zip)** button (`/api/export/output-files`). Old generated reports are cleaned up after `OUTPUT_RETENTION_DAYS` (screenshots are never auto-deleted).
+
+### 5. Safe restart
+
+The sidebar **Restart Services** button (admin only) posts to `/api/system/restart`. The API asks the worker to pause and checks for active jobs; if busy it returns 409 and does not kill a send mid-flight. When accepted, both processes exit gracefully and Docker's `restart: unless-stopped` brings them back; the UI polls `/api/health` and reloads. No Docker socket is mounted.
+
+### 6. HTTPS / production notes
+
+- Put TLS in front of Nginx (Certbot or upstream load balancer) and set `COOKIE_SECURE=true` in `.env.docker`.
+- Do not expose MySQL/Redis ports (compose only publishes Nginx).
+- Change the seeded admin password and the placeholder DB credentials before going live.
+- Manual photo processing inside Docker: `docker compose --env-file .env.docker exec api node dist/scripts/process-manual-photos.js`.
+- Agent status keys use a TTL (`AGENT_STATUS_TTL_SEC`) and are refreshed every `AGENT_STATUS_POLL_INTERVAL_MS`; stale statuses reset on worker boot.
+
+---
+
 ## Environment Variables Reference
 
 See [`.env.example`](.env.example) for a fully annotated reference of all available variables.

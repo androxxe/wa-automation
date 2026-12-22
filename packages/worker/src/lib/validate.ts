@@ -97,9 +97,32 @@ export async function validateStartup(): Promise<void> {
   // ── 1. Environment variables ──────────────────────────────────────────────
   console.log(dim('  environment variables'))
 
+  const provider = (process.env.LLM_PROVIDER?.toLowerCase() ?? 'anthropic') as
+    | 'anthropic' | 'openai' | 'gemini' | 'opencode'
+
+  const providerChecks: Check[] = []
+  if (provider === 'anthropic') {
+    providerChecks.push(
+      { label: 'LLM_PROVIDER',                result: { pass: true } },
+      { label: 'ANTHROPIC_API_KEY (present)', result: checkEnvVar('ANTHROPIC_API_KEY') },
+      { label: 'ANTHROPIC_API_KEY (format)',  result: checkAnthropicKey() },
+    )
+  } else if (provider === 'gemini') {
+    providerChecks.push(
+      { label: 'LLM_PROVIDER',       result: { pass: true } },
+      { label: 'GOOGLE_API_KEY',     result: checkEnvVar('GOOGLE_API_KEY') },
+    )
+  } else if (provider === 'opencode') {
+    providerChecks.push(
+      { label: 'LLM_PROVIDER',           result: { pass: true } },
+      { label: 'OPCODE_API_KEY (present)', result: checkEnvVar('OPCODE_API_KEY') },
+    )
+  } else {
+    providerChecks.push({ label: 'LLM_PROVIDER', result: { pass: true } })
+  }
+
   const envChecks: Check[] = [
-    { label: 'ANTHROPIC_API_KEY (present)', result: checkEnvVar('ANTHROPIC_API_KEY') },
-    { label: 'ANTHROPIC_API_KEY (format)',  result: checkAnthropicKey() },
+    ...providerChecks,
     { label: 'DATABASE_URL (present)',      result: checkEnvVar('DATABASE_URL') },
     { label: 'DATABASE_URL (format)',       result: checkDatabaseUrl() },
     { label: 'REDIS_URL',                  result: checkEnvVar('REDIS_URL') },
