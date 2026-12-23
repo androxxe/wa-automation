@@ -41,6 +41,10 @@ const REPLY_POLL_CONCURRENCY_DEFAULT = parseInt(process.env.REPLY_POLL_CONCURREN
 // Env vars remain as fallback defaults when an agent has no override.
 
 // ─── Process lifecycle / restart tracking ────────────────────────────────────
+const API_URL = (
+  process.env.API_URL ?? `http://localhost:${process.env.PORT ?? 3001}`
+).replace(/\/$/, '')
+
 const SYSTEM_COMMAND_CHANNEL = process.env.SYSTEM_COMMAND_CHANNEL ?? 'system:command'
 const SHUTDOWN_DRAIN_TIMEOUT_MS = Math.max(
   1000,
@@ -345,7 +349,7 @@ const worker = new Worker<MessageJob>(
         })
 
         // 8. Trigger CSV report so this contact appears immediately (fire-and-forget)
-        const apiUrl = `http://localhost:${process.env.PORT ?? 3001}`
+        const apiUrl = API_URL
         fetch(`${apiUrl}/api/export/report-area`, {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -693,7 +697,7 @@ async function handleReply(params: {
   if (unrepliedMessages.length === 0 && !latestRepliedMessage) return
 
   // Call Claude ONCE with the reply text, reuse result for all fan-out replies
-  const apiUrl = `http://localhost:${process.env.PORT ?? 3001}`
+  const apiUrl = API_URL
   let analysisData: Record<string, unknown> = {}
   try {
     const analysisMsg = unrepliedMessages[0] ?? latestRepliedMessage

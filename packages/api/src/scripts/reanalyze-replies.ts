@@ -10,6 +10,7 @@
 //   pnpm --filter @aice/api reanalyze:replies -- --dry-run
 //   pnpm --filter @aice/api reanalyze:replies -- --limit 100 --offset 50
 //   pnpm --filter @aice/api reanalyze:replies -- --batch-size 25
+//   pnpm --filter @aice/api reanalyze:replies -- --mode unclassified
 
 import { PrismaClient, type Prisma } from "@prisma/client"
 import { randomUUID } from "node:crypto"
@@ -27,7 +28,10 @@ const USER_AGENT = "aice-whatsapp-automation/1.0"
 
 // ─── CLI flags ────────────────────────────────────────────────────────────────
 
+type ReanalyzeMode = "stubs" | "unclassified"
+
 interface Flags {
+  mode: ReanalyzeMode
   dryRun: boolean
   limit: number | null
   offset: number
@@ -48,7 +52,13 @@ function parseFlags(): Flags {
     return n
   }
 
+  const rawMode = get("--mode") ?? "stubs"
+  if (rawMode !== "stubs" && rawMode !== "unclassified") {
+    throw new Error(`Invalid --mode: ${rawMode} (expected stubs | unclassified)`)
+  }
+
   return {
+    mode: rawMode,
     dryRun: args.includes("--dry-run"),
     limit: get("--limit") ? num(get("--limit"), -1) : null,
     offset: num(get("--offset"), 0),
@@ -217,12 +227,15 @@ interface StubReply {
   }
 }
 
-async function fetchStubReplies(flags: Flags): Promise<StubReply[]> {
+async function fetchTargetReplies(flags: Flags): Promise<StubReply[]> {
+  const where = flags.mode === "unclassified"
+    ? { AND: [{ claudeCategory: null }], body: { not: "" } }
+    : {
+        AND: [{ claudeSummary: STUB_SUMMARY }, { claudeCategory: "unclear" }],
+        body: { not: "" },
+      }
   return db.reply.findMany({
-    where: {
-      AND: [{ claudeSummary: STUB_SUMMARY }, { claudeCategory: "unclear" }],
-      body: { not: "" },
-    },
+    where,
     select: {
       id: true,
       messageId: true,
@@ -395,10 +408,11 @@ async function main(): Promise<void> {
   )
   console.log(`[reanalyze] Flags: ${JSON.stringify(flags)}`)
 
-  const replies = await fetchStubReplies(flags)
-  console.log(
-    `[reanalyze] Found ${replies.length} manually-categorized stub replies`,
-  )
+  const replies = await fetchTargetReplies(flags)
+  const label = flags.mode === "unclassified"
+    ? "unclassified replies (claudeCategory NULL)"
+    : "auto-skipped stub replies"
+  console.log(`[reanalyze] Mode: ${flags.mode} — found ${replies.length} ${label}`)
 
   if (replies.length === 0) {
     console.log("[reanalyze] Nothing to process. Exiting.")

@@ -3,9 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import Pagination from '@/components/Pagination'
 import ReplyConversationModal from '@/components/ReplyConversationModal'
+import ReanalyzeDialog from '@/components/ReanalyzeDialog'
 import { Input } from '@/components/ui/input'
 import { SelectField } from '@/components/ui/select'
 import { useToast } from '@/lib/toast'
+import { useAuth } from '@/lib/auth'
+import { Button } from '@/components/ui/button'
 import type { AppConfigData, ReplyCategory, ConversationEntry } from '@aice/shared'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -400,6 +403,8 @@ function StatsBar({ stats }: { stats: RepliesResponse['stats'] }) {
 export default function Responses() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
+  const { user } = useAuth()
+  const [reanalyzeOpen, setReanalyzeOpen] = useState(false)
   const [filterCampaignId,   setFilterCampaignId]   = useState('')
   const [filterCampaignType, setFilterCampaignType] = useState('')
   const [filterBulan,        setFilterBulan]        = useState('')
@@ -514,7 +519,14 @@ export default function Responses() {
           <h2 className="text-2xl font-bold tracking-tight">Responses</h2>
           <p className="text-muted-foreground">Incoming replies analyzed by {modelName}</p>
         </div>
-        <ExportDropdown campaignId={filterCampaignId} campaigns={campaigns} />
+        <div className="flex items-center gap-2">
+          {user?.role === 'ADMIN' && (
+            <Button variant="outline" onClick={() => setReanalyzeOpen(true)}>
+              Reanalyze AI
+            </Button>
+          )}
+          <ExportDropdown campaignId={filterCampaignId} campaigns={campaigns} />
+        </div>
       </div>
 
       {/* Stats bar */}
@@ -836,6 +848,12 @@ export default function Responses() {
       {screenshot && (
         <ScreenshotModal path={screenshot} onClose={() => setScreenshot(null)} />
       )}
+
+      <ReanalyzeDialog
+        open={reanalyzeOpen}
+        onOpenChange={setReanalyzeOpen}
+        onDone={() => queryClient.invalidateQueries({ queryKey: ['replies'] })}
+      />
 
       {/* Conversation reply modal */}
       {replyTarget && (

@@ -1,10 +1,13 @@
 import path from 'node:path'
 import fs   from 'node:fs'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/db'
 import { redis } from '../lib/queue'
 import { normalizePhone } from '../lib/phone'
+import { requireAdmin } from '../lib/auth'
 
 const OUTPUT_FOLDER = process.env.OUTPUT_FOLDER ?? ''
 const ALLOWED_REPLY_CATEGORIES = new Set(['confirmed', 'denied', 'question', 'unclear', 'invalid', 'other'])
@@ -723,6 +726,237 @@ router.post('/', async (req, res) => {
     }
 
     res.json({ ok: true, data: { created, count: created.length } })
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// ─── Bulk reply re-analysis (admin) ──────────────────────────────────────────
+
+type ReanalyzeMode = 'stubs' | 'unclassified'
+
+const REANALYZE_STUB_SUMMARY = 'Auto-skipped (DISABLE_REPLY_ANALYSIS is set)'
+const REANALYZE_STATUS_KEY = 'reanalyze:replies:status'
+const REANALYZE_RUNNING_KEY = 'reanalyze:replies:running'
+
+interface ReanalyzeStatus {
+  running: boolean
+  jobId: string | null
+  mode: ReanalyzeMode | null
+  pid: number | null
+  startedAt: string | null
+  finishedAt: string | null
+  exitCode: number | null
+  logs: string[]
+}
+
+const EMPTY_REANALYZE_STATUS: ReanalyzeStatus = {
+  running: false,
+  jobId: null,
+  mode: null,
+  pid: null,
+  startedAt: null,
+  finishedAt: null,
+  exitCode: null,
+  logs: [],
+}
+
+function parseReanalyzeMode(raw: unknown): ReanalyzeMode | null {
+  if (raw === undefined || raw === null || raw === '') return 'unclassified'
+  return raw === 'stubs' || raw === 'unclassified' ? raw : null
+}
+
+function reanalyzeWhere(mode: ReanalyzeMode): Prisma.ReplyWhereInput {
+  if (mode === 'unclassified') {
+    return { AND: [{ claudeCategory: null }], body: { not: '' } }
+  }
+  return {
+    AND: [{ claudeSummary: REANALYZE_STUB_SUMMARY }, { claudeCategory: 'unclear' }],
+    body: { not: '' },
+  }
+}
+
+async function saveReanalyzeStatus(status: ReanalyzeStatus): Promise<void> {
+  await redis.set(REANALYZE_STATUS_KEY, JSON.stringify(status), 'EX', 24 * 60 * 60)
+}
+
+async function readReanalyzeStatus(): Promise<ReanalyzeStatus> {
+  const raw = await redis.get(REANALYZE_STATUS_KEY)
+  if (!raw) return EMPTY_REANALYZE_STATUS
+  let status: ReanalyzeStatus
+  try {
+    status = JSON.parse(raw) as ReanalyzeStatus
+  } catch {
+    return EMPTY_REANALYZE_STATUS
+  }
+  // Recover if the API container restarted while a child process was running.
+  if (status.running && status.pid) {
+    let alive = true
+    try { process.kill(status.pid, 0) } catch { alive = false }
+    if (!alive) {
+      status = {
+        ...status,
+        running: false,
+        finishedAt: new Date().toISOString(),
+        logs: [...status.logs, '[api] Process is no longer running (API restarted?)'].slice(-300),
+      }
+      await saveReanalyzeStatus(status).catch(() => {})
+      await redis.del(REANALYZE_RUNNING_KEY).catch(() => {})
+    }
+  }
+  return status
+}
+
+// GET /api/replies/reanalyze/preview?mode=unclassified|stubs
+router.get('/reanalyze/preview', requireAdmin, async (req, res) => {
+  const mode = parseReanalyzeMode(req.query.mode)
+  if (!mode) {
+    res.status(400).json({ ok: false, error: 'mode must be stubs or unclassified' })
+    return
+  }
+  try {
+    const count = await db.reply.count({ where: reanalyzeWhere(mode) })
+    res.json({ ok: true, data: { mode, count } })
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// GET /api/replies/reanalyze/status
+router.get('/reanalyze/status', requireAdmin, async (_req, res) => {
+  try {
+    res.json({ ok: true, data: await readReanalyzeStatus() })
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err) })
+  }
+})
+
+// POST /api/replies/reanalyze — start background child process running the
+// bulk re-analysis script. Progress/logs are persisted in Redis for polling.
+router.post('/reanalyze', requireAdmin, async (req, res) => {
+  const body = (req.body ?? {}) as {
+    mode?: unknown
+    limit?: unknown
+    offset?: unknown
+    batchSize?: unknown
+  }
+  const mode = parseReanalyzeMode(body.mode)
+  if (!mode) {
+    res.status(400).json({ ok: false, error: 'mode must be stubs or unclassified' })
+    return
+  }
+
+  const parseOptionalInt = (value: unknown, field: string): number | null => {
+    if (value === undefined || value === null || value === '') return null
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new Error(`${field} must be a non-negative integer`)
+    }
+    return value
+  }
+
+  let limit: number | null
+  let offset: number | null
+  let batchSize: number | null
+  try {
+    limit = parseOptionalInt(body.limit, 'limit')
+    offset = parseOptionalInt(body.offset, 'offset')
+    batchSize = parseOptionalInt(body.batchSize, 'batchSize')
+  } catch (err) {
+    res.status(400).json({ ok: false, error: String(err instanceof Error ? err.message : err) })
+    return
+  }
+  if (limit !== null && limit < 1) {
+    res.status(400).json({ ok: false, error: 'limit must be >= 1' })
+    return
+  }
+  if (batchSize !== null && (batchSize < 1 || batchSize > 200)) {
+    res.status(400).json({ ok: false, error: 'batchSize must be 1-200' })
+    return
+  }
+
+  try {
+    const current = await readReanalyzeStatus()
+    if (current.running) {
+      res.status(409).json({ ok: false, error: 'Reanalysis is already running' })
+      return
+    }
+
+    const count = await db.reply.count({ where: reanalyzeWhere(mode) })
+    if (count === 0) {
+      res.status(400).json({ ok: false, error: 'No matching replies to reanalyze for this mode' })
+      return
+    }
+
+    const jobId = randomUUID()
+    const startedAt = new Date().toISOString()
+    const args = [
+      '--mode', mode,
+      ...(limit !== null ? ['--limit', String(limit)] : []),
+      ...(offset !== null && offset > 0 ? ['--offset', String(offset)] : []),
+      ...(batchSize !== null ? ['--batch-size', String(batchSize)] : []),
+    ]
+
+    const compiledScript = path.resolve(__dirname, '../scripts/reanalyze-replies.js')
+    const tsScript = path.resolve(__dirname, '../scripts/reanalyze-replies.ts')
+    const useCompiled = fs.existsSync(compiledScript)
+    const scriptPath = useCompiled ? compiledScript : tsScript
+    const command = useCompiled
+      ? process.execPath
+      : path.resolve(process.cwd(), 'node_modules/.bin/tsx')
+
+    const status: ReanalyzeStatus = {
+      running: true,
+      jobId,
+      mode,
+      pid: null,
+      startedAt,
+      finishedAt: null,
+      exitCode: null,
+      logs: [`[api] Starting reanalyze mode=${mode} count=${count} job=${jobId}`],
+    }
+
+    const child = spawn(command, [scriptPath, ...args], {
+      cwd: process.cwd(),
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    status.pid = child.pid ?? null
+    await saveReanalyzeStatus(status)
+    await redis.set(REANALYZE_RUNNING_KEY, jobId, 'EX', 6 * 60 * 60)
+
+    let persistChain = Promise.resolve()
+    const persist = () => {
+      persistChain = persistChain
+        .then(() => saveReanalyzeStatus({ ...status, logs: [...status.logs] }))
+        .catch(() => {})
+      return persistChain
+    }
+
+    const appendChunk = (chunk: Buffer) => {
+      const lines = chunk.toString().split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean)
+      if (lines.length === 0) return
+      status.logs = [...status.logs, ...lines].slice(-300)
+      void persist()
+    }
+    child.stdout?.on('data', appendChunk)
+    child.stderr?.on('data', appendChunk)
+
+    let finalized = false
+    const finalize = (exitCode: number | null, errorMessage?: string) => {
+      if (finalized) return
+      finalized = true
+      if (errorMessage) status.logs = [...status.logs, errorMessage].slice(-300)
+      status.running = false
+      status.finishedAt = new Date().toISOString()
+      status.exitCode = exitCode
+      status.logs = [...status.logs, `[api] Reanalyze finished with exit code ${exitCode ?? 'null'}`].slice(-300)
+      void persist()
+      void redis.del(REANALYZE_RUNNING_KEY).catch(() => {})
+    }
+    child.on('error', (err) => finalize(null, `[api] Failed to spawn reanalyze: ${err.message}`))
+    child.on('close', (code) => finalize(code))
+
+    res.status(202).json({ ok: true, data: { jobId, mode, count } })
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err) })
   }
