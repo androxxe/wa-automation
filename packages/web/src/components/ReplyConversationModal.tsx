@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
+import { useToast } from '@/lib/toast'
 import type { ConversationEntry } from '@aice/shared'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -65,6 +67,7 @@ export default function ReplyConversationModal({
   onClose:       () => void
   onRefresh:     () => void
 }) {
+  const { toast } = useToast()
   const [body, setBody]         = useState('')
   const [error, setError]       = useState<string | null>(null)
   const [screenshot, setScreenshot] = useState<string | null>(null)
@@ -88,7 +91,11 @@ export default function ReplyConversationModal({
     onSuccess: (data) => {
       setBody('')
       setError(null)
-      alert(`Reply queued${data.agentId ? ` via agent ${data.agentId}` : ''}. Request: ${data.requestId}`)
+      toast({
+        title: 'Reply queued',
+        description: `${data.agentId ? `Via agent ${data.agentId}. ` : ''}Request: ${data.requestId}`,
+        variant: 'success',
+      })
       onRefresh()
       // Worker appends the conversation entry asynchronously — refresh again shortly after
       setTimeout(onRefresh, 3000)
@@ -177,13 +184,13 @@ export default function ReplyConversationModal({
 
         {/* Composer */}
         <div className="px-5 py-4 border-t space-y-2">
-          <textarea
+          <Textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={3}
             maxLength={2048}
             placeholder="Tulis balasan… (bypass daily cap & working hours)"
-            className="w-full border rounded-md px-3 py-2 bg-background text-sm resize-y"
+            className="resize-y"
           />
           <div className="flex justify-between items-center gap-2">
             <p className="text-xs text-muted-foreground">

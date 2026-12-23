@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '@/lib/auth'
 import { Bot } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
 
 export default function Login() {
   const { login } = useAuth()
@@ -43,37 +46,31 @@ export default function Login() {
 
         <form onSubmit={onSubmit} className="space-y-3">
           <div className="space-y-1">
-            <label htmlFor="login-username" className="text-sm font-medium">Username</label>
-            <input
+            <Label htmlFor="login-username">Username</Label>
+            <Input
               id="login-username"
               type="text"
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full text-sm rounded-md border bg-background px-3 py-2"
               placeholder="admin"
               required
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="login-password" className="text-sm font-medium">Password</label>
-            <input
+            <Label htmlFor="login-password">Password</Label>
+            <Input
               id="login-password"
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full text-sm rounded-md border bg-background px-3 py-2"
               required
             />
           </div>
-          <button
-            type="submit"
-            disabled={submitting || !username.trim() || !password}
-            className="w-full bg-primary text-primary-foreground text-sm font-medium px-4 py-2 rounded-md disabled:opacity-50"
-          >
+          <Button type="submit" className="w-full" disabled={submitting || !username.trim() || !password}>
             {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

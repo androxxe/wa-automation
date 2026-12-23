@@ -3,6 +3,13 @@ import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import ReplyConversationModal from '@/components/ReplyConversationModal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useToast } from '@/lib/toast'
+import { useConfirm, usePrompt } from '@/lib/confirm'
 import type { CampaignStatus, MessageStatus, AreaEnqueuePreview, ConversationEntry } from '@aice/shared'
 
 // ─── Fail-reason modal ────────────────────────────────────────────────────────
@@ -270,12 +277,12 @@ function EnqueueModal({
                 <>
                   {/* Search + counter */}
                   <div className="flex items-center gap-3">
-                    <input
+                    <Input
                       type="text"
                       placeholder="Search store name or phone…"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className="flex-1 text-sm border rounded-md px-3 py-1.5 bg-background"
+                      className="flex-1"
                     />
                     <span className="text-xs text-muted-foreground shrink-0">
                       <span className="font-semibold text-foreground">{selected.size}</span> / {totalEligible} selected
@@ -296,13 +303,10 @@ function EnqueueModal({
                         <div key={area.areaId}>
                           {/* Area header with select-all toggle */}
                           <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 sticky top-0">
-                            <input
-                              type="checkbox"
-                              checked={allSel}
-                              ref={(el) => { if (el) el.indeterminate = someSel && !allSel }}
-                              onChange={() => toggleArea(area)}
+                            <Checkbox
+                              checked={allSel ? true : someSel ? 'indeterminate' : false}
+                              onCheckedChange={() => toggleArea(area)}
                               disabled={enabled.length === 0}
-                              className="rounded"
                             />
                             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex-1">{area.areaName}</span>
                             <span className="text-xs text-muted-foreground">
@@ -315,12 +319,10 @@ function EnqueueModal({
                               key={c.id}
                               className={`flex items-center gap-3 px-6 py-2 text-sm ${c.alreadyReplied ? 'opacity-50' : 'hover:bg-accent/50'}`}
                             >
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 checked={!c.alreadyReplied && selected.has(c.id)}
                                 disabled={c.alreadyReplied}
-                                onChange={() => toggleContact(c.id)}
-                                className="rounded"
+                                onCheckedChange={() => toggleContact(c.id)}
                               />
                               <span className="flex-1">{c.storeName}</span>
                               <span className="text-xs text-muted-foreground font-mono">{c.phoneNorm}</span>
@@ -438,12 +440,12 @@ function CompleteCampaignModal({
                 To prevent accidental completion, enter the campaign name exactly:
               </p>
               <div className="relative">
-                <input
+                <Input
                   type="text"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder={campaignName}
-                  className="w-full border rounded-md px-3 py-2 bg-background text-sm font-mono"
+                  className="pr-24 font-mono"
                 />
                 <div className="absolute right-3 top-2.5 text-xs">
                   {nameInput.length > 0 && (
@@ -510,6 +512,7 @@ function ManualSendModal({
   campaignId:      string
 }) {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [phone, setPhone]     = useState(prefilledPhone ?? '')
   const [body, setBody]       = useState(prefilledBody ?? template)
   const [agentId, setAgentId] = useState('')
@@ -541,7 +544,11 @@ function ManualSendModal({
       },
     ),
     onSuccess: (data) => {
-      alert(`Manual send queued${data.agentId ? ` via agent ${data.agentId}` : ''}. Request: ${data.requestId}`)
+      toast({
+        title: 'Manual send queued',
+        description: `${data.agentId ? `Via agent ${data.agentId}. ` : ''}Request: ${data.requestId}`,
+        variant: 'success',
+      })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', campaignId] })
       onClose()
     },
@@ -570,53 +577,55 @@ function ManualSendModal({
           {messageId && (
             <p className="text-xs text-muted-foreground">Manual resend for message ID: {messageId}</p>
           )}
-          <label className="block text-sm space-y-1">
-            <span className="text-muted-foreground">Phone</span>
-            <input
+          <div className="space-y-1">
+            <Label htmlFor="manual-send-phone" className="text-muted-foreground">Phone</Label>
+            <Input
+              id="manual-send-phone"
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               onBlur={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
               placeholder="62xxxxxxxxxx"
               readOnly={!!messageId}
-              className={`w-full border rounded-md px-3 py-2 bg-background text-sm ${messageId ? 'bg-muted/40 cursor-not-allowed' : ''}`}
+              className={messageId ? 'bg-muted/40 cursor-not-allowed' : ''}
             />
-            <span className="text-xs text-muted-foreground">Digits only, include country code.</span>
-          </label>
+            <p className="text-xs text-muted-foreground">Digits only, include country code.</p>
+          </div>
 
-          <label className="block text-sm space-y-1">
-            <span className="text-muted-foreground">Body</span>
-            <textarea
+          <div className="space-y-1">
+            <Label htmlFor="manual-send-body" className="text-muted-foreground">Body</Label>
+            <Textarea
+              id="manual-send-body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={6}
               maxLength={2048}
-              className="w-full border rounded-md px-3 py-2 bg-background text-sm"
             />
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>{messageId ? 'Prefilled from message; editable.' : 'Prefilled from campaign template; editable.'}</span>
               <span>{body.length}/2048</span>
             </div>
-          </label>
+          </div>
 
-          <label className="block text-sm space-y-1">
-            <span className="text-muted-foreground">Agent (optional)</span>
-            <select
+          <div className="space-y-1">
+            <Label htmlFor="manual-send-agent" className="text-muted-foreground">Agent (optional)</Label>
+            <SelectField
+              id="manual-send-agent"
               value={agentId}
-              onChange={(e) => setAgentId(e.target.value)}
-              className="w-full border rounded-md px-3 py-2 bg-background text-sm"
-            >
-              <option value="">Auto-pick online agent</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id} disabled={a.status !== 'ONLINE' || a.validationOnly}>
-                  {a.name} {a.status !== 'ONLINE' ? '(offline)' : ''}{a.validationOnly ? ' (validation-only)' : ''}
-                </option>
-              ))}
-            </select>
+              onValueChange={setAgentId}
+              options={[
+                { value: '', label: 'Auto-pick online agent' },
+                ...agents.map((a) => ({
+                  value: String(a.id),
+                  label: `${a.name} ${a.status !== 'ONLINE' ? '(offline)' : ''}${a.validationOnly ? ' (validation-only)' : ''}`,
+                  disabled: a.status !== 'ONLINE' || a.validationOnly,
+                })),
+              ]}
+            />
             {onlineAgents.length === 0 && (
               <span className="text-xs text-red-600">No online agents available.</span>
             )}
-          </label>
+          </div>
 
           <p className="text-xs text-muted-foreground">Manual send respects working hours; offline/validation agents are disabled.</p>
         </div>
@@ -739,6 +748,9 @@ function MetadataCell({ metadata }: { metadata: MessageMetadata | null }) {
 export default function CampaignDetail() {
   const { id }        = useParams<{ id: string }>()
   const queryClient   = useQueryClient()
+  const { toast }     = useToast()
+  const confirm       = useConfirm()
+  const prompt        = usePrompt()
   const [page, setPage]           = useState(1)
   const [failModal, setFailModal] = useState<string | null>(null)
   const [preview, setPreview]     = useState<AreaEnqueuePreview[] | null>(null)
@@ -790,7 +802,7 @@ export default function CampaignDetail() {
   const previewMutation = useMutation({
     mutationFn: () => apiFetch<AreaEnqueuePreview[]>(`/api/campaigns/${id}/enqueue?preview=true`, { method: 'POST' }),
     onSuccess:  (rows) => setPreview(rows),
-    onError:    (e) => alert(String(e)),
+    onError:    (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const enqueueMutation = useMutation({
@@ -806,7 +818,7 @@ export default function CampaignDetail() {
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const actionMutation = useMutation({
@@ -822,12 +834,12 @@ export default function CampaignDetail() {
     mutationFn: () =>
       apiFetch(`/api/campaigns/${id}/complete`, { method: 'POST' }),
     onSuccess: () => {
-      alert('Campaign marked as completed.')
+      toast({ title: 'Campaign marked as completed', variant: 'success' })
       setCompleteModal(false)
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const topupMutation = useMutation({
@@ -838,22 +850,29 @@ export default function CampaignDetail() {
       ),
     onSuccess: (result) => {
       const summary = result.areas.filter((a) => a.enqueued > 0).map((a) => `${a.areaName}: +${a.enqueued}`).join(', ')
-      alert(summary ? `Top-up queued: ${summary}` : 'No fresh contacts available to top up.')
+      toast(summary
+        ? { title: 'Top-up queued', description: summary, variant: 'success' }
+        : { title: 'No fresh contacts available to top up' })
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
-  const promptTopup = (areaId?: string) => {
-    const input = prompt('How many contacts to top up per area?\n(Leave empty to use default formula)')
-    if (input === null) return // cancelled
+  const promptTopup = async (areaId?: string) => {
+    const input = await prompt({
+      title: 'Top up contacts per area',
+      description: 'How many contacts to top up per area? Leave empty to use the default formula.',
+      placeholder: 'Leave empty for default',
+      validate: (value) => {
+        if (value.trim() === '') return null
+        const n = parseInt(value, 10)
+        return Number.isNaN(n) || n <= 0 ? 'Please enter a valid positive number.' : null
+      },
+    })
+    if (input === null) return
     const count = input.trim() === '' ? undefined : parseInt(input, 10)
-    if (count !== undefined && (Number.isNaN(count) || count <= 0)) {
-      alert('Please enter a valid positive number.')
-      return
-    }
     topupMutation.mutate({ areaId, count })
   }
 
@@ -865,7 +884,7 @@ export default function CampaignDetail() {
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const retryFailedMutation = useMutation({
@@ -878,12 +897,12 @@ export default function CampaignDetail() {
       const msg = result.retried > 0
         ? `${result.retried} message${result.retried !== 1 ? 's' : ''} re-queued${result.skipped > 0 ? `, ${result.skipped} skipped (invalid phone)` : ''}.`
         : result.skipped > 0 ? 'All failed messages have invalid phone numbers and cannot be retried.' : 'No failed messages to retry.'
-      alert(msg)
+      toast({ title: 'Retry failed', description: msg })
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const unexpireMutation = useMutation({
@@ -893,14 +912,18 @@ export default function CampaignDetail() {
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(messageIds ? { messageIds } : {}) },
       ),
     onSuccess: (result) => {
-      alert(result.unexpired > 0
-        ? `${result.unexpired} message${result.unexpired !== 1 ? 's' : ''} moved back to SENT for reply polling.`
-        : 'No expired messages to unexpire.')
+      toast(result.unexpired > 0
+        ? {
+            title: 'Messages unexpired',
+            description: `${result.unexpired} message${result.unexpired !== 1 ? 's' : ''} moved back to SENT for reply polling.`,
+            variant: 'success',
+          }
+        : { title: 'No expired messages to unexpire' })
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   const updateReplyMutation = useMutation({
@@ -914,7 +937,7 @@ export default function CampaignDetail() {
       setInvalidReplyId(null)
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Request failed', description: String(e), variant: 'destructive' }),
   })
 
   if (!campaign) return <div className="text-muted-foreground py-8 text-center">Loading…</div>
@@ -1081,7 +1104,14 @@ export default function CampaignDetail() {
           {campaign.expiredCount > 0 && !['CANCELLED', 'DRAFT'].includes(campaign.status) && (
             <button
               type="button"
-              onClick={() => { if (confirm(`Unexpire ${campaign.expiredCount} expired message(s)? They will be moved back to SENT for reply polling.`)) unexpireMutation.mutate(undefined) }}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `Unexpire ${campaign.expiredCount} expired message(s)?`,
+                  description: 'They will be moved back to SENT for reply polling.',
+                  confirmLabel: 'Unexpire',
+                })
+                if (ok) unexpireMutation.mutate(undefined)
+              }}
               disabled={unexpireMutation.isPending}
               className="border text-sm px-4 py-2 rounded-md hover:bg-accent disabled:opacity-50"
             >
@@ -1228,7 +1258,15 @@ export default function CampaignDetail() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => { if (confirm('Cancel this message?')) deleteMessageMutation.mutate(m.id) }}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Cancel this message?',
+                              description: 'This message will be cancelled and not sent.',
+                              confirmLabel: 'Cancel message',
+                              destructive: true,
+                            })
+                            if (ok) deleteMessageMutation.mutate(m.id)
+                          }}
                           disabled={deleteMessageMutation.isPending}
                           className="text-xs px-1.5 py-0.5 rounded border border-gray-300 text-gray-500 hover:bg-accent disabled:opacity-50"
                           title="Cancel this message"
@@ -1241,7 +1279,14 @@ export default function CampaignDetail() {
                         <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-orange-100 text-orange-600">EXPIRED</span>
                         <button
                           type="button"
-                          onClick={() => { if (confirm('Unexpire this message? It will be moved back to SENT for reply polling.')) unexpireMutation.mutate([m.id]) }}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Unexpire this message?',
+                              description: 'It will be moved back to SENT for reply polling.',
+                              confirmLabel: 'Unexpire',
+                            })
+                            if (ok) unexpireMutation.mutate([m.id])
+                          }}
                           disabled={unexpireMutation.isPending}
                           className="text-xs px-1.5 py-0.5 rounded border border-gray-300 hover:bg-accent disabled:opacity-50"
                           title="Unexpire — move back to SENT for reply polling"
@@ -1263,7 +1308,15 @@ export default function CampaignDetail() {
                         <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-700">QUEUED</span>
                         <button
                           type="button"
-                          onClick={() => { if (confirm('Cancel this message?')) deleteMessageMutation.mutate(m.id) }}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Cancel this message?',
+                              description: 'This message will be cancelled and not sent.',
+                              confirmLabel: 'Cancel message',
+                              destructive: true,
+                            })
+                            if (ok) deleteMessageMutation.mutate(m.id)
+                          }}
                           disabled={deleteMessageMutation.isPending}
                           className="text-xs px-1.5 py-0.5 rounded border border-gray-300 text-gray-500 hover:bg-accent disabled:opacity-50"
                           title="Cancel this message"

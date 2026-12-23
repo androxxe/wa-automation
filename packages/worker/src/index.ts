@@ -1325,15 +1325,16 @@ async function publishRestartResult(requestId: string, payload: { ok: boolean; e
 }
 
 async function handleSystemCommand(raw: string): Promise<void> {
-  let data: { cmd?: string; requestId?: string }
+  let data: { cmd?: string; requestId?: string; force?: boolean }
   try {
-    data = JSON.parse(raw) as { cmd?: string; requestId?: string }
+    data = JSON.parse(raw) as { cmd?: string; requestId?: string; force?: boolean }
   } catch {
     console.error('[system] invalid command payload')
     return
   }
   if (data.cmd !== 'restart') return
   const requestId = data.requestId ?? ''
+  const force = data.force === true
 
   if (shuttingDown) {
     await publishRestartResult(requestId, { ok: false, error: 'Restart already in progress' })
@@ -1343,20 +1344,23 @@ async function handleSystemCommand(raw: string): Promise<void> {
   try {
     // Stop accepting new jobs first, then check in-flight work.
     await pauseAllWorkers(true)
-    if (hasActiveWork()) {
+    if (hasActiveWork() && !force) {
       resumeAllWorkers()
       await publishRestartResult(requestId, {
         ok: false,
-        error: 'BUSY:Masih ada job aktif (kirim/polling/validasi). Tunggu selesai lalu coba restart lagi.',
+        error: 'BUSY:Masih ada job aktif (kirim/polling/validasi). Tunggu selesai atau pakai Force Restart.',
       })
       return
+    }
+    if (hasActiveWork() && force) {
+      console.warn('[system] FORCE restart requested while jobs are active — interrupting active work')
     }
 
     shuttingDown = true
     await publishRestartResult(requestId, { ok: true })
-    console.log('[system] restart accepted — shutting down worker gracefully')
+    console.log(`[system] restart accepted${force ? ' (FORCE)' : ''} — shutting down worker`)
     setTimeout(() => {
-      void shutdown(0)
+      void shutdown(0, force)
     }, 150)
   } catch (err) {
     shuttingDown = false
@@ -1633,24 +1637,29 @@ main().catch((err) => {
 
 // ─── Graceful shutdown ────────────────────────────────────────────────────────
 
-async function shutdown(exitCode = 0): Promise<void> {
+async function shutdown(exitCode = 0, force = false): Promise<void> {
   if (shutdownPromise) return shutdownPromise
   shuttingDown = true
   shutdownPromise = (async () => {
-    console.log('[worker] shutting down...')
+    console.log(`[worker] shutting down${force ? ' (force)' : ''}...`)
     await pauseAllWorkers(true)
 
     let drained = true
     if (hasActiveWork()) {
-      const deadline = Date.now() + SHUTDOWN_DRAIN_TIMEOUT_MS
-      while (hasActiveWork() && Date.now() < deadline) {
-        await sleep(500)
-      }
-      drained = !hasActiveWork()
-      if (!drained) {
-        console.warn(
-          `[worker] drain timeout (${SHUTDOWN_DRAIN_TIMEOUT_MS}ms) — active job still running, forcing close`,
-        )
+      if (force) {
+        drained = false
+        console.warn('[worker] forced shutdown — skipping active job drain')
+      } else {
+        const deadline = Date.now() + SHUTDOWN_DRAIN_TIMEOUT_MS
+        while (hasActiveWork() && Date.now() < deadline) {
+          await sleep(500)
+        }
+        drained = !hasActiveWork()
+        if (!drained) {
+          console.warn(
+            `[worker] drain timeout (${SHUTDOWN_DRAIN_TIMEOUT_MS}ms) — active job still running, forcing close`,
+          )
+        }
       }
     }
 

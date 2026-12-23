@@ -2,6 +2,11 @@ import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import type { AppConfigData } from '@aice/shared'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { SelectField } from '@/components/ui/select'
+import { useConfirm } from '@/lib/confirm'
 
 interface Agent {
   id:             number
@@ -45,6 +50,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function Agents() {
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const [showAdd, setShowAdd]   = useState(false)
   const [form, setForm]         = useState({ name: '', phoneNumber: '', departmentId: '', dailySendCap: '', breakEvery: '', breakMinMs: '', breakMaxMs: '', typeDelayMin: '', typeDelayMax: '' })
   const [editing, setEditing]   = useState<Agent | null>(null)
@@ -250,39 +256,44 @@ export default function Agents() {
         <h3 className="font-semibold">Edit Agent — {editing.name}</h3>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="edit-name" className="text-sm font-medium">Name</label>
-            <input id="edit-name" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+            <Label htmlFor="edit-name" className="text-sm font-medium">Name</Label>
+            <Input id="edit-name" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="edit-phone" className="text-sm font-medium">Phone number</label>
-            <input id="edit-phone" value={editForm.phoneNumber} onChange={(e) => setEditForm((f) => ({ ...f, phoneNumber: e.target.value }))} placeholder="+628xxxxxxxxx" className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+            <Label htmlFor="edit-phone" className="text-sm font-medium">Phone number</Label>
+            <Input id="edit-phone" value={editForm.phoneNumber} onChange={(e) => setEditForm((f) => ({ ...f, phoneNumber: e.target.value }))} placeholder="+628xxxxxxxxx" />
           </div>
           <div className="space-y-1.5 col-span-2">
-            <label htmlFor="edit-dept" className="text-sm font-medium">Department</label>
-            <select id="edit-dept" value={editForm.departmentId} onChange={(e) => setEditForm((f) => ({ ...f, departmentId: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background">
-              <option value="">— Shared pool —</option>
-              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            <Label htmlFor="edit-dept" className="text-sm font-medium">Department</Label>
+            <SelectField
+              id="edit-dept"
+              value={editForm.departmentId}
+              onValueChange={(v) => setEditForm((f) => ({ ...f, departmentId: v }))}
+              options={[
+                { value: '', label: '— Shared pool —' },
+                ...departments.map((d) => ({ value: d.id, label: d.name })),
+              ]}
+            />
           </div>
         </div>
         <div className="space-y-1">
-          <label htmlFor="edit-daily-cap" className="text-xs font-medium text-muted-foreground">Daily send cap (messages/day)</label>
-          <input id="edit-daily-cap" type="number" min={1} value={editForm.dailySendCap} onChange={(e) => setEditForm((f) => ({ ...f, dailySendCap: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+          <Label htmlFor="edit-daily-cap" className="text-xs font-medium text-muted-foreground">Daily send cap (messages/day)</Label>
+          <Input id="edit-daily-cap" type="number" min={1} value={editForm.dailySendCap} onChange={(e) => setEditForm((f) => ({ ...f, dailySendCap: e.target.value }))} />
         </div>
         <div>
           <p className="text-xs font-medium text-muted-foreground mb-2">Break settings</p>
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <label htmlFor="edit-break-every" className="text-xs text-muted-foreground">Break every (msgs)</label>
-              <input id="edit-break-every" type="number" min={1} value={editForm.breakEvery} onChange={(e) => setEditForm((f) => ({ ...f, breakEvery: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+              <Label htmlFor="edit-break-every" className="text-xs text-muted-foreground">Break every (msgs)</Label>
+              <Input id="edit-break-every" type="number" min={1} value={editForm.breakEvery} onChange={(e) => setEditForm((f) => ({ ...f, breakEvery: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label htmlFor="edit-break-min" className="text-xs text-muted-foreground">Min break (sec)</label>
-              <input id="edit-break-min" type="number" min={1} value={editForm.breakMinMs} onChange={(e) => setEditForm((f) => ({ ...f, breakMinMs: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+              <Label htmlFor="edit-break-min" className="text-xs text-muted-foreground">Min break (sec)</Label>
+              <Input id="edit-break-min" type="number" min={1} value={editForm.breakMinMs} onChange={(e) => setEditForm((f) => ({ ...f, breakMinMs: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label htmlFor="edit-break-max" className="text-xs text-muted-foreground">Max break (sec)</label>
-              <input id="edit-break-max" type="number" min={1} value={editForm.breakMaxMs} onChange={(e) => setEditForm((f) => ({ ...f, breakMaxMs: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+              <Label htmlFor="edit-break-max" className="text-xs text-muted-foreground">Max break (sec)</Label>
+              <Input id="edit-break-max" type="number" min={1} value={editForm.breakMaxMs} onChange={(e) => setEditForm((f) => ({ ...f, breakMaxMs: e.target.value }))} />
             </div>
           </div>
         </div>
@@ -290,24 +301,23 @@ export default function Agents() {
           <p className="text-xs font-medium text-muted-foreground mb-2">Typing speed (ms per keystroke)</p>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="edit-type-min" className="text-xs text-muted-foreground">Min delay (ms)</label>
-              <input id="edit-type-min" type="number" min={1} value={editForm.typeDelayMin} onChange={(e) => setEditForm((f) => ({ ...f, typeDelayMin: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+              <Label htmlFor="edit-type-min" className="text-xs text-muted-foreground">Min delay (ms)</Label>
+              <Input id="edit-type-min" type="number" min={1} value={editForm.typeDelayMin} onChange={(e) => setEditForm((f) => ({ ...f, typeDelayMin: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label htmlFor="edit-type-max" className="text-xs text-muted-foreground">Max delay (ms)</label>
-              <input id="edit-type-max" type="number" min={1} value={editForm.typeDelayMax} onChange={(e) => setEditForm((f) => ({ ...f, typeDelayMax: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+              <Label htmlFor="edit-type-max" className="text-xs text-muted-foreground">Max delay (ms)</Label>
+              <Input id="edit-type-max" type="number" min={1} value={editForm.typeDelayMax} onChange={(e) => setEditForm((f) => ({ ...f, typeDelayMax: e.target.value }))} />
             </div>
           </div>
         </div>
         <div className="space-y-1 pt-1">
-          <label htmlFor="edit-warm-mode" className="flex items-center gap-3 cursor-pointer">
-            <input
+          <Label htmlFor="edit-warm-mode" className="flex items-center gap-3 cursor-pointer">
+            <Checkbox
               id="edit-warm-mode"
-              type="checkbox"
               checked={editForm.warmMode}
               disabled={editForm.validationOnly}
-              onChange={(e) => setEditForm((f) => ({ ...f, warmMode: e.target.checked }))}
-              className="rounded disabled:opacity-40"
+              onCheckedChange={(v) => setEditForm((f) => ({ ...f, warmMode: v === true }))}
+              className="disabled:opacity-40"
             />
             <div>
               <p className={`text-sm font-medium ${editForm.validationOnly ? 'text-muted-foreground' : ''}`}>Warm Mode</p>
@@ -317,17 +327,16 @@ export default function Agents() {
                   : 'Enable warm mode — agent will be excluded from campaigns and available for warming sessions'}
               </p>
             </div>
-          </label>
+          </Label>
         </div>
         <div className="space-y-1 pt-1">
-          <label htmlFor="edit-validation-only" className="flex items-center gap-3 cursor-pointer">
-            <input
+          <Label htmlFor="edit-validation-only" className="flex items-center gap-3 cursor-pointer">
+            <Checkbox
               id="edit-validation-only"
-              type="checkbox"
               checked={editForm.validationOnly}
               disabled={editForm.warmMode}
-              onChange={(e) => setEditForm((f) => ({ ...f, validationOnly: e.target.checked }))}
-              className="rounded disabled:opacity-40"
+              onCheckedChange={(v) => setEditForm((f) => ({ ...f, validationOnly: v === true }))}
+              className="disabled:opacity-40"
             />
             <div>
               <p className={`text-sm font-medium ${editForm.warmMode ? 'text-muted-foreground' : ''}`}>Hanya untuk Validasi</p>
@@ -337,7 +346,7 @@ export default function Agents() {
                   : 'Agent hanya digunakan untuk phone-check (Validasi WA), tidak pernah dipakai untuk kirim kampanye'}
               </p>
             </div>
-          </label>
+          </Label>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={() => setEditing(null)} className="border text-sm px-4 py-2 rounded-md">Cancel</button>
@@ -404,61 +413,59 @@ export default function Agents() {
           <h3 className="font-semibold">New Agent</h3>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label htmlFor="agent-name" className="text-sm font-medium">Name</label>
-              <input
+              <Label htmlFor="agent-name" className="text-sm font-medium">Name</Label>
+              <Input
                 id="agent-name"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="e.g. Agent 1"
-                className="w-full text-sm rounded-md border px-3 py-1.5 bg-background"
+               
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="agent-phone" className="text-sm font-medium">Phone number <span className="text-destructive">*</span></label>
-              <input
+              <Label htmlFor="agent-phone" className="text-sm font-medium">Phone number <span className="text-destructive">*</span></Label>
+              <Input
                 id="agent-phone"
                 value={form.phoneNumber}
                 onChange={(e) => setForm((f) => ({ ...f, phoneNumber: e.target.value }))}
                 placeholder="+628xxxxxxxxx"
-                className="w-full text-sm rounded-md border px-3 py-1.5 bg-background"
+               
               />
               <p className="text-xs text-muted-foreground">WhatsApp number of this agent's account</p>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="agent-dept" className="text-sm font-medium">Department (optional)</label>
-              <select
+              <Label htmlFor="agent-dept" className="text-sm font-medium">Department (optional)</Label>
+              <SelectField
                 id="agent-dept"
                 value={form.departmentId}
-                onChange={(e) => setForm((f) => ({ ...f, departmentId: e.target.value }))}
-                className="w-full text-sm rounded-md border px-3 py-1.5 bg-background"
-              >
-                <option value="">— Shared pool —</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-              </select>
+                onValueChange={(v) => setForm((f) => ({ ...f, departmentId: v }))}
+                options={[
+                  { value: '', label: '— Shared pool —' },
+                  ...departments.map((d) => ({ value: d.id, label: d.name })),
+                ]}
+              />
             </div>
           </div>
           {/* Daily send cap */}
           <div className="space-y-1">
-            <label htmlFor="add-daily-cap" className="text-xs font-medium text-muted-foreground">Daily send cap (messages/day)</label>
-            <input id="add-daily-cap" type="number" min={1} value={form.dailySendCap} onChange={(e) => setForm((f) => ({ ...f, dailySendCap: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+            <Label htmlFor="add-daily-cap" className="text-xs font-medium text-muted-foreground">Daily send cap (messages/day)</Label>
+            <Input id="add-daily-cap" type="number" min={1} value={form.dailySendCap} onChange={(e) => setForm((f) => ({ ...f, dailySendCap: e.target.value }))} />
           </div>
           {/* Break settings */}
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-2">Break settings</p>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="add-break-every" className="text-xs text-muted-foreground">Break every (messages)</label>
-                <input id="add-break-every" type="number" min={1} value={form.breakEvery} onChange={(e) => setForm((f) => ({ ...f, breakEvery: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+                <Label htmlFor="add-break-every" className="text-xs text-muted-foreground">Break every (messages)</Label>
+                <Input id="add-break-every" type="number" min={1} value={form.breakEvery} onChange={(e) => setForm((f) => ({ ...f, breakEvery: e.target.value }))} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="add-break-min" className="text-xs text-muted-foreground">Min break (seconds)</label>
-                <input id="add-break-min" type="number" min={1} value={form.breakMinMs} onChange={(e) => setForm((f) => ({ ...f, breakMinMs: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+                <Label htmlFor="add-break-min" className="text-xs text-muted-foreground">Min break (seconds)</Label>
+                <Input id="add-break-min" type="number" min={1} value={form.breakMinMs} onChange={(e) => setForm((f) => ({ ...f, breakMinMs: e.target.value }))} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="add-break-max" className="text-xs text-muted-foreground">Max break (seconds)</label>
-                <input id="add-break-max" type="number" min={1} value={form.breakMaxMs} onChange={(e) => setForm((f) => ({ ...f, breakMaxMs: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+                <Label htmlFor="add-break-max" className="text-xs text-muted-foreground">Max break (seconds)</Label>
+                <Input id="add-break-max" type="number" min={1} value={form.breakMaxMs} onChange={(e) => setForm((f) => ({ ...f, breakMaxMs: e.target.value }))} />
               </div>
             </div>
           </div>
@@ -467,12 +474,12 @@ export default function Agents() {
             <p className="text-xs font-medium text-muted-foreground mb-2">Typing speed (ms per keystroke)</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="add-type-min" className="text-xs text-muted-foreground">Min delay (ms)</label>
-                <input id="add-type-min" type="number" min={1} value={form.typeDelayMin} onChange={(e) => setForm((f) => ({ ...f, typeDelayMin: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+                <Label htmlFor="add-type-min" className="text-xs text-muted-foreground">Min delay (ms)</Label>
+                <Input id="add-type-min" type="number" min={1} value={form.typeDelayMin} onChange={(e) => setForm((f) => ({ ...f, typeDelayMin: e.target.value }))} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="add-type-max" className="text-xs text-muted-foreground">Max delay (ms)</label>
-                <input id="add-type-max" type="number" min={1} value={form.typeDelayMax} onChange={(e) => setForm((f) => ({ ...f, typeDelayMax: e.target.value }))} className="w-full text-sm rounded-md border px-3 py-1.5 bg-background" />
+                <Label htmlFor="add-type-max" className="text-xs text-muted-foreground">Max delay (ms)</Label>
+                <Input id="add-type-max" type="number" min={1} value={form.typeDelayMax} onChange={(e) => setForm((f) => ({ ...f, typeDelayMax: e.target.value }))} />
               </div>
             </div>
           </div>
@@ -633,8 +640,14 @@ export default function Agents() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!confirm('Clear restriction for this agent? Use only after the account has recovered on the phone.')) return
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: 'Clear restriction for this agent?',
+                          description: 'Use only after the account has recovered on the phone.',
+                          confirmLabel: 'Clear restriction',
+                          destructive: true,
+                        })
+                        if (!ok) return
                         clearRestrictionMutation.mutate(agent.id)
                       }}
                       disabled={clearRestrictionMutation.isPending}
@@ -682,8 +695,14 @@ export default function Agents() {
                 )}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!confirm('Delete this agent?')) return
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: 'Delete this agent?',
+                      description: 'This removes the agent configuration. Make sure it is offline first.',
+                      confirmLabel: 'Delete',
+                      destructive: true,
+                    })
+                    if (!ok) return
                     deleteMutation.mutate(agent.id)
                   }}
                   disabled={agent.status !== 'OFFLINE' || deleteMutation.isPending}

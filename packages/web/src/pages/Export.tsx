@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { AppConfigData } from '@aice/shared'
 import { apiFetch } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useToast } from '@/lib/toast'
 
 interface Campaign {
   id: string
@@ -84,6 +90,7 @@ function loadSelectedColumns(): Set<string> {
 }
 
 export default function Export() {
+  const { toast } = useToast()
   const { data: config } = useQuery<AppConfigData>({
     queryKey: ['config'],
     queryFn:  () => apiFetch<AppConfigData>('/api/config'),
@@ -280,7 +287,7 @@ export default function Export() {
       const res = await fetch(endpoint)
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }))
-        alert(`Download failed: ${(err as { error: string }).error}`)
+        toast({ title: 'Download failed', description: (err as { error: string }).error, variant: 'destructive' })
         return
       }
 
@@ -295,7 +302,7 @@ export default function Export() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (err) {
-      alert(`Download failed: ${String(err)}`)
+      toast({ title: 'Download failed', description: String(err), variant: 'destructive' })
     } finally {
       setDownloading(false)
     }
@@ -340,30 +347,20 @@ export default function Export() {
         <div>
           <p className="text-sm font-medium">Export Format</p>
         </div>
-        <div className="space-y-2">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="exportType"
-              value="campaign"
-              checked={exportType === 'campaign'}
-              onChange={(e) => setExportType(e.target.value as 'campaign' | 'department')}
-              className="w-4 h-4"
-            />
-            <span className="text-sm">Campaign-Based (one sheet per campaign)</span>
-          </label>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="exportType"
-              value="department"
-              checked={exportType === 'department'}
-              onChange={(e) => setExportType(e.target.value as 'campaign' | 'department')}
-              className="w-4 h-4"
-            />
-            <span className="text-sm">Department-Based (one sheet per department)</span>
-          </label>
-        </div>
+        <RadioGroup value={exportType} onValueChange={(v) => setExportType(v as 'campaign' | 'department')} className="space-y-2">
+          <div className="flex items-center gap-3">
+            <RadioGroupItem value="campaign" id="export-type-campaign" />
+            <Label htmlFor="export-type-campaign" className="font-normal cursor-pointer">
+              Campaign-Based (one sheet per campaign)
+            </Label>
+          </div>
+          <div className="flex items-center gap-3">
+            <RadioGroupItem value="department" id="export-type-department" />
+            <Label htmlFor="export-type-department" className="font-normal cursor-pointer">
+              Department-Based (one sheet per department)
+            </Label>
+          </div>
+        </RadioGroup>
       </div>
 
       {/* File Format Selection */}
@@ -371,30 +368,20 @@ export default function Export() {
         <div>
           <p className="text-sm font-medium">File Format</p>
         </div>
-        <div className="space-y-2">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="fileFormat"
-              value="xlsx"
-              checked={fileFormat === 'xlsx'}
-              onChange={() => setFileFormat('xlsx')}
-              className="w-4 h-4"
-            />
-            <span className="text-sm">XLSX — screenshots embedded in the report (legacy)</span>
-          </label>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="fileFormat"
-              value="zip"
-              checked={fileFormat === 'zip'}
-              onChange={() => setFileFormat('zip')}
-              className="w-4 h-4"
-            />
-            <span className="text-sm">ZIP — report + screenshots in separate folders</span>
-          </label>
-        </div>
+        <RadioGroup value={fileFormat} onValueChange={(v) => setFileFormat(v as 'xlsx' | 'zip')} className="space-y-2">
+          <div className="flex items-center gap-3">
+            <RadioGroupItem value="xlsx" id="format-xlsx" />
+            <Label htmlFor="format-xlsx" className="font-normal cursor-pointer">
+              XLSX — screenshots embedded in the report (legacy)
+            </Label>
+          </div>
+          <div className="flex items-center gap-3">
+            <RadioGroupItem value="zip" id="format-zip" />
+            <Label htmlFor="format-zip" className="font-normal cursor-pointer">
+              ZIP — report + screenshots in separate folders
+            </Label>
+          </div>
+        </RadioGroup>
       </div>
 
       {/* Basic Filters */}
@@ -407,19 +394,15 @@ export default function Export() {
             </label>
             <p className="text-xs text-muted-foreground mt-0.5">Leave empty to include all months</p>
           </div>
-          <select
+          <SelectField
             id="month-select"
             value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="w-full text-sm rounded-md border bg-background px-3 py-2"
-          >
-            <option value="">— All Months —</option>
-            {months.map((month) => (
-              <option key={month} value={month}>
-                {month}
-              </option>
-            ))}
-          </select>
+            onValueChange={setSelectedMonth}
+            options={[
+              { value: '', label: '— All Months —' },
+              ...months.map((month) => ({ value: month, label: month })),
+            ]}
+          />
         </div>
 
         {/* Campaign Type Filter */}
@@ -430,19 +413,15 @@ export default function Export() {
             </label>
             <p className="text-xs text-muted-foreground mt-0.5">Leave empty to include both STIK & KARDUS</p>
           </div>
-          <select
+          <SelectField
             id="type-select"
             value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value)}
-            className="w-full text-sm rounded-md border bg-background px-3 py-2"
-          >
-            <option value="">— All Types —</option>
-            {types.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
+            onValueChange={setSelectedType}
+            options={[
+              { value: '', label: '— All Types —' },
+              ...types.map((type) => ({ value: type, label: type })),
+            ]}
+          />
         </div>
       </div>
 
@@ -476,12 +455,12 @@ export default function Export() {
             </div>
           </div>
           <div className="relative">
-            <input
+            <Input
               type="text"
               value={campaignSearch}
               onChange={(e) => setCampaignSearch(e.target.value)}
               placeholder="Cari nama campaign…"
-              className="w-full text-sm rounded-md border bg-background pl-3 pr-9 py-2"
+              className="pr-9"
             />
             {campaignSearch && (
               <button
@@ -497,18 +476,20 @@ export default function Export() {
           {visibleCampaigns.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
               {visibleCampaigns.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 cursor-pointer text-xs p-2 bg-muted/30 rounded">
-                  <input
-                    type="checkbox"
+                <div key={c.id} className="flex items-center gap-2 text-xs p-2 bg-muted/30 rounded">
+                  <Checkbox
+                    id={`export-campaign-${c.id}`}
                     checked={selectedCampaignIds.has(c.id)}
-                    onChange={() => toggleCampaign(c.id)}
-                    className="w-4 h-4 rounded shrink-0"
+                    onCheckedChange={() => toggleCampaign(c.id)}
+                    className="shrink-0"
                   />
-                  <span className="font-medium truncate">{c.name}</span>
+                  <Label htmlFor={`export-campaign-${c.id}`} className="font-medium truncate cursor-pointer">
+                    {c.name}
+                  </Label>
                   <span className="text-muted-foreground ml-auto shrink-0">
                     {c.bulan} · {c.campaignType}
                   </span>
-                </label>
+                </div>
               ))}
             </div>
           ) : (
@@ -531,15 +512,16 @@ export default function Export() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {CATEGORIES.map((category) => (
-              <label key={category} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+              <div key={category} className="flex items-center gap-2">
+                <Checkbox
+                  id={`export-category-${category || 'none'}`}
                   checked={selectedCategories.has(category)}
-                  onChange={() => toggleCategory(category)}
-                  className="w-4 h-4 rounded"
+                  onCheckedChange={() => toggleCategory(category)}
                 />
-                <span className="text-sm">{CATEGORY_LABELS[category]}</span>
-              </label>
+                <Label htmlFor={`export-category-${category || 'none'}`} className="font-normal cursor-pointer">
+                  {CATEGORY_LABELS[category]}
+                </Label>
+              </div>
             ))}
           </div>
         </div>
@@ -554,15 +536,16 @@ export default function Export() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {JAWABANS.map((jawaban) => (
-              <label key={jawaban} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+              <div key={jawaban} className="flex items-center gap-2">
+                <Checkbox
+                  id={`export-jawaban-${jawaban}`}
                   checked={selectedJawabans.has(jawaban)}
-                  onChange={() => toggleJawaban(jawaban)}
-                  className="w-4 h-4 rounded"
+                  onCheckedChange={() => toggleJawaban(jawaban)}
                 />
-                <span className="text-sm">{JAWABAN_LABELS[jawaban]}</span>
-              </label>
+                <Label htmlFor={`export-jawaban-${jawaban}`} className="font-normal cursor-pointer">
+                  {JAWABAN_LABELS[jawaban]}
+                </Label>
+              </div>
             ))}
           </div>
         </div>
@@ -596,15 +579,16 @@ export default function Export() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {visibleColumns.map((col) => (
-              <label key={col.key} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+              <div key={col.key} className="flex items-center gap-2">
+                <Checkbox
+                  id={`export-column-${col.key}`}
                   checked={selectedColumns.has(col.key)}
-                  onChange={() => toggleColumn(col.key)}
-                  className="w-4 h-4 rounded"
+                  onCheckedChange={() => toggleColumn(col.key)}
                 />
-                <span className="text-sm">{col.label}</span>
-              </label>
+                <Label htmlFor={`export-column-${col.key}`} className="font-normal cursor-pointer">
+                  {col.label}
+                </Label>
+              </div>
             ))}
           </div>
         </div>

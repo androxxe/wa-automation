@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, apiFetchEnvelope } from '@/lib/utils'
 import Pagination from '@/components/Pagination'
 import { TYPE_BADGE } from '@/lib/typeBadges'
+import { SelectField } from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { useConfirm } from '@/lib/confirm'
 import type { CampaignStatus } from '@aice/shared'
 
 interface Campaign {
@@ -61,6 +64,7 @@ const STATUS_COLORS: Record<CampaignStatus, string> = {
 
 export default function Campaigns() {
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const [statusFilter, setStatusFilter] = useState<'' | CampaignStatus>('')
   const [bulanFilter, setBulanFilter] = useState('')
   const [typeFilter,  setTypeFilter]  = useState('')
@@ -101,8 +105,15 @@ export default function Campaigns() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['campaigns'] }),
   })
 
-  const handleCancel = (id: string) => {
-    if (!confirm('Cancel this campaign?')) return
+  const handleCancel = async (id: string) => {
+    const ok = await confirm({
+      title: 'Cancel this campaign?',
+      description: 'Pending messages in this campaign will be cancelled.',
+      confirmLabel: 'Cancel campaign',
+      cancelLabel: 'Keep campaign',
+      destructive: true,
+    })
+    if (!ok) return
     cancelMutation.mutate(id)
   }
 
@@ -126,42 +137,41 @@ export default function Campaigns() {
       </div>
 
       <div className="flex items-center gap-3">
-        <label htmlFor="campaign-status-filter" className="text-sm text-muted-foreground">Status</label>
-        <select
+        <Label htmlFor="campaign-status-filter" className="text-sm font-normal text-muted-foreground">Status</Label>
+        <SelectField
           id="campaign-status-filter"
           value={statusFilter}
-          onChange={(e) => updateFilter(setStatusFilter)(e.target.value as '' | CampaignStatus)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All</option>
-          <option value="DRAFT">DRAFT</option>
-          <option value="RUNNING">RUNNING</option>
-          <option value="PAUSED">PAUSED</option>
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="CANCELLED">CANCELLED</option>
-        </select>
-        <select
+          onValueChange={(v) => updateFilter(setStatusFilter)(v as '' | CampaignStatus)}
+          className="w-[140px]"
+          options={[
+            { value: '', label: 'All' },
+            { value: 'DRAFT', label: 'DRAFT' },
+            { value: 'RUNNING', label: 'RUNNING' },
+            { value: 'PAUSED', label: 'PAUSED' },
+            { value: 'COMPLETED', label: 'COMPLETED' },
+            { value: 'CANCELLED', label: 'CANCELLED' },
+          ]}
+        />
+        <SelectField
           id="campaign-type-filter"
           value={typeFilter}
-          onChange={(e) => updateFilter(setTypeFilter)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All Types</option>
-          {uniqueTypes.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <select
+          onValueChange={(v) => updateFilter(setTypeFilter)(v)}
+          className="w-[140px]"
+          options={[
+            { value: '', label: 'All Types' },
+            ...uniqueTypes.map((t) => ({ value: t, label: t })),
+          ]}
+        />
+        <SelectField
           id="campaign-month-filter"
           value={bulanFilter}
-          onChange={(e) => updateFilter(setBulanFilter)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All Months</option>
-          {uniqueMonths.map((b) => (
-            <option key={b} value={b}>{b}</option>
-          ))}
-        </select>
+          onValueChange={(v) => updateFilter(setBulanFilter)(v)}
+          className="w-[150px]"
+          options={[
+            { value: '', label: 'All Months' },
+            ...uniqueMonths.map((b) => ({ value: b, label: b })),
+          ]}
+        />
         {(statusFilter || typeFilter || bulanFilter) && (
           <button
             type="button"

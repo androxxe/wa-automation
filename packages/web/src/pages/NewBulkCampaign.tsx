@@ -4,6 +4,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiFetch } from "@/lib/utils"
 import { CONTACT_TYPE_OPTIONS, TYPE_BADGE } from "@/lib/typeBadges"
 import type { AppConfigData, BulkCreateCampaignResult, CampaignType } from "@aice/shared"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { SelectField } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 // Same defaults as NewCampaign — one shared set applied to every bulk campaign.
 const DEFAULT_TEMPLATES: Record<string, string[]> = {
@@ -294,27 +300,21 @@ export default function NewBulkCampaign() {
         {/* Bulan + tahun (shared for all) */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="bulk-month" className="text-sm font-medium">
+            <Label htmlFor="bulk-month">
               Bulan — shared for all campaigns
-            </label>
-            <select
+            </Label>
+            <SelectField
               id="bulk-month"
-              value={month}
-              onChange={(e) => setMonth(parseInt(e.target.value, 10) || 1)}
-              className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-            >
-              {MONTHS.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {i + 1} - {m}
-                </option>
-              ))}
-            </select>
+              value={String(month)}
+              onValueChange={(v) => setMonth(parseInt(v, 10) || 1)}
+              options={MONTHS.map((m, i) => ({ value: String(i + 1), label: `${i + 1} - ${m}` }))}
+            />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="bulk-year" className="text-sm font-medium">
+            <Label htmlFor="bulk-year">
               Tahun
-            </label>
-            <input
+            </Label>
+            <Input
               id="bulk-year"
               type="number"
               min={2000}
@@ -322,7 +322,6 @@ export default function NewBulkCampaign() {
               value={year}
               onChange={(e) => setYear(e.target.value)}
               placeholder={String(CURRENT_YEAR)}
-              className="w-full border rounded-md px-3 py-2 text-sm bg-background"
             />
           </div>
         </div>
@@ -330,22 +329,20 @@ export default function NewBulkCampaign() {
         {/* Campaign type */}
         <div className="space-y-2">
           <p className="text-sm font-medium">Campaign type</p>
-          <div className="flex gap-3">
+          <RadioGroup
+            value={campaignType}
+            onValueChange={(v) => { if (v !== campaignType) handleTypeChange(v as CampaignType) }}
+            className="flex gap-3"
+          >
             {CONTACT_TYPE_OPTIONS.map((t) => (
-              <label key={t} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="campaignType"
-                  value={t}
-                  checked={campaignType === t}
-                  onChange={() => handleTypeChange(t)}
-                />
-                <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${TYPE_BADGE[t]}`}>
+              <div key={t} className="flex items-center gap-2">
+                <RadioGroupItem value={t} id={`bulk-type-${t}`} />
+                <Label htmlFor={`bulk-type-${t}`} className={`text-sm px-2 py-0.5 rounded-full font-medium cursor-pointer ${TYPE_BADGE[t]}`}>
                   {t}
-                </span>
-              </label>
+                </Label>
+              </div>
             ))}
-          </div>
+          </RadioGroup>
           <p className="text-xs text-muted-foreground">
             Only areas imported as {campaignType} will be shown below.
           </p>
@@ -394,12 +391,12 @@ export default function NewBulkCampaign() {
                   )}
                 </div>
               </div>
-              <textarea
+              <Textarea
                 id={`bulk-template-${t.id}`}
                 value={t.text}
                 onChange={(e) => updateVariant(t.id, e.target.value)}
                 rows={4}
-                className="w-full border rounded-md px-3 py-2 text-sm bg-background font-mono resize-y"
+                className="font-mono resize-y"
               />
             </div>
           ))}
@@ -434,14 +431,9 @@ export default function NewBulkCampaign() {
                 return (
                   <div key={dept.id}>
                     <div className="flex items-center gap-2 px-3 py-2.5 bg-muted/50">
-                      <input
-                        type="checkbox"
-                        checked={allSel}
-                        ref={(el) => {
-                          if (el) el.indeterminate = someSel && !allSel
-                        }}
-                        onChange={() => toggleDept(dept)}
-                        className="rounded"
+                      <Checkbox
+                        checked={allSel ? true : someSel ? 'indeterminate' : false}
+                        onCheckedChange={() => toggleDept(dept)}
                       />
                       <button
                         type="button"
@@ -460,22 +452,23 @@ export default function NewBulkCampaign() {
                     </div>
                     {expanded &&
                       dept.areas.map((area) => (
-                        <label
+                        <div
                           key={area.id}
-                          className="flex items-center gap-3 pl-8 pr-4 py-2 cursor-pointer hover:bg-accent transition-colors"
+                          className="flex items-center gap-3 pl-8 pr-4 py-2 hover:bg-accent transition-colors"
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
+                            id={`bulk-area-${area.id}`}
                             checked={selectedAreas.has(area.id)}
-                            onChange={() => toggleArea(area.id)}
-                            className="rounded"
+                            onCheckedChange={() => toggleArea(area.id)}
                           />
-                          <span className="text-sm">{area.name}</span>
+                          <Label htmlFor={`bulk-area-${area.id}`} className="text-sm font-normal cursor-pointer">
+                            {area.name}
+                          </Label>
                           <span className="text-xs text-muted-foreground ml-auto">
                             {area._count?.contacts ?? 0} total ·{" "}
                             {area.validContacts ?? 0} valid
                           </span>
-                        </label>
+                        </div>
                       ))}
                   </div>
                 )
@@ -511,30 +504,29 @@ export default function NewBulkCampaign() {
           <p className="text-sm font-semibold">Send Configuration — shared for all</p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label
+              <Label
                 htmlFor="bulk-target-replies"
-                className="text-xs font-medium text-muted-foreground"
+                className="text-xs text-muted-foreground"
               >
                 Target replies per area
-              </label>
-              <input
+              </Label>
+              <Input
                 id="bulk-target-replies"
                 type="number"
                 min={1}
                 value={targetReplies}
                 onChange={(e) => setTargetReplies(e.target.value)}
                 placeholder={String(config?.defaultTargetRepliesPerArea ?? 20)}
-                className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
               />
             </div>
             <div className="space-y-1.5">
-              <label
+              <Label
                 htmlFor="bulk-reply-rate"
-                className="text-xs font-medium text-muted-foreground"
+                className="text-xs text-muted-foreground"
               >
                 Expected reply rate (%)
-              </label>
-              <input
+              </Label>
+              <Input
                 id="bulk-reply-rate"
                 type="number"
                 min={1}
@@ -544,7 +536,6 @@ export default function NewBulkCampaign() {
                 placeholder={String(
                   Math.round((config?.defaultExpectedReplyRate ?? 0.5) * 100),
                 )}
-                className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
               />
             </div>
           </div>
@@ -557,7 +548,11 @@ export default function NewBulkCampaign() {
             <p className="text-xs font-medium text-muted-foreground">
               Which replies count toward the target?
             </p>
-            <div className="flex flex-col gap-2">
+            <RadioGroup
+              value={targetReplyMode}
+              onValueChange={(v) => setTargetReplyMode(v as 'ALL' | 'YES' | 'YES_NO')}
+              className="flex flex-col gap-2"
+            >
               {(
                 [
                   { value: "ALL", label: "Any reply", desc: "Every reply counts, regardless of YES/NO" },
@@ -565,31 +560,25 @@ export default function NewBulkCampaign() {
                   { value: "YES_NO", label: "YES or NO", desc: "Replies YES or NO — excludes unclear/null" },
                 ] as const
               ).map((opt) => (
-                <label
+                <Label
                   key={opt.value}
-                  className={`flex items-start gap-3 rounded-md border px-3 py-2 cursor-pointer transition-colors ${
+                  htmlFor={`bulk-mode-${opt.value}`}
+                  className={`flex items-start gap-3 rounded-md border px-3 py-2 cursor-pointer transition-colors font-normal ${
                     targetReplyMode === opt.value
                       ? "border-primary bg-primary/5"
                       : "hover:bg-accent"
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name="targetReplyMode"
-                    value={opt.value}
-                    checked={targetReplyMode === opt.value}
-                    onChange={() => setTargetReplyMode(opt.value)}
-                    className="mt-1"
-                  />
+                  <RadioGroupItem value={opt.value} id={`bulk-mode-${opt.value}`} className="mt-1" />
                   <span className="text-sm">
                     <span className="font-medium">{opt.label}</span>
                     <span className="block text-xs text-muted-foreground">
                       {opt.desc}
                     </span>
                   </span>
-                </label>
+                </Label>
               ))}
-            </div>
+            </RadioGroup>
           </div>
         </div>
 

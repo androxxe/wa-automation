@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useConfirm } from '@/lib/confirm'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -207,13 +211,12 @@ function CreateModal({
         <h3 className="font-semibold">New Warm Session</h3>
 
         <div className="space-y-1.5">
-          <label htmlFor="session-name" className="text-sm font-medium">Session Name</label>
-          <input
+          <Label htmlFor="session-name">Session Name</Label>
+          <Input
             id="session-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Warm batch 1"
-            className="w-full text-sm rounded-md border px-3 py-1.5 bg-background"
           />
         </div>
 
@@ -226,17 +229,18 @@ function CreateModal({
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {warmAgents.map((a) => (
-                <label key={a.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div key={a.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    id={`warm-agent-${a.id}`}
                     checked={selectedIds.includes(a.id)}
-                    onChange={() => toggleAgent(a.id)}
+                    onCheckedChange={() => toggleAgent(a.id)}
                     disabled={!selectedIds.includes(a.id) && selectedIds.length >= 4}
-                    className="rounded"
                   />
-                  <span>{a.name}</span>
+                  <Label htmlFor={`warm-agent-${a.id}`} className="font-normal cursor-pointer">
+                    {a.name}
+                  </Label>
                   <span className="text-xs text-muted-foreground font-mono">{a.phoneNumber}</span>
-                </label>
+                </div>
               ))}
             </div>
           )}
@@ -246,15 +250,14 @@ function CreateModal({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="total-exchanges" className="text-sm font-medium">Total Exchanges</label>
-          <input
+          <Label htmlFor="total-exchanges">Total Exchanges</Label>
+          <Input
             id="total-exchanges"
             type="number"
             min={10}
             max={500}
             value={totalExchanges}
             onChange={(e) => setTotal(parseInt(e.target.value, 10) || 30)}
-            className="w-full text-sm rounded-md border px-3 py-1.5 bg-background"
           />
           <p className="text-xs text-muted-foreground">
             Each exchange = 1 message + 1 reply (~25 min between exchanges) · Estimated: ~{estimatedHours} hours
@@ -285,6 +288,7 @@ function CreateModal({
 
 export default function Warmer() {
   const queryClient    = useQueryClient()
+  const confirm        = useConfirm()
   const [showCreate, setShowCreate] = useState(false)
   const [expanded, setExpanded]     = useState<string | null>(null)
 
@@ -422,8 +426,15 @@ export default function Warmer() {
                 {['IDLE', 'RUNNING', 'PAUSED'].includes(session.status) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!confirm('Cancel this session?')) return
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Cancel this session?',
+                        description: 'The warm session will be stopped and cancelled.',
+                        confirmLabel: 'Cancel session',
+                        cancelLabel: 'Keep running',
+                        destructive: true,
+                      })
+                      if (!ok) return
                       cancelMutation.mutate(session.id)
                     }}
                     disabled={cancelMutation.isPending}
@@ -435,8 +446,14 @@ export default function Warmer() {
                 {['IDLE', 'COMPLETED'].includes(session.status) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!confirm('Delete this session?')) return
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Delete this session?',
+                        description: 'This warm session and its exchange history will be removed.',
+                        confirmLabel: 'Delete',
+                        destructive: true,
+                      })
+                      if (!ok) return
                       deleteMutation.mutate(session.id)
                     }}
                     disabled={deleteMutation.isPending}

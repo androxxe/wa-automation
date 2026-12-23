@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import { CONTACT_TYPE_OPTIONS, TYPE_BADGE } from '@/lib/typeBadges'
 import ValidasiModal from '@/components/ValidasiModal'
+import { Input } from '@/components/ui/input'
+import { SelectField } from '@/components/ui/select'
 
 interface Contact {
   id: string
@@ -118,13 +120,13 @@ function SearchPicker<T>({
       {open && (
         <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-[200px] rounded-lg border bg-popover shadow-md">
           <div className="p-2 border-b">
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
               ref={(el) => { if (el) el.focus() }}
-              className="w-full text-sm rounded border bg-background px-2 py-1 outline-none"
+              className="h-8"
             />
           </div>
           <div className="max-h-52 overflow-y-auto">
@@ -284,28 +286,27 @@ export default function Contacts() {
             {data ? `${data.total.toLocaleString()} total` : 'Loading...'}
           </p>
         </div>
-        <input
+        <Input
           type="text"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Cari nama / no. HP…"
-          className="text-sm border rounded-md px-3 py-1.5 bg-background w-[280px] outline-none focus:ring-1 focus:ring-ring"
+          className="w-[280px]"
         />
       </div>
 
       {/* Row 2: Filters + Action buttons */}
       <div className="flex items-center gap-2 flex-wrap">
         {/* Tipe filter */}
-        <select
+        <SelectField
           value={typeFilter}
-          onChange={(e) => { setTypeFilter(e.target.value); setAreaFilter(''); setPage(1) }}
-          className="text-sm border rounded-md px-3 py-1.5 bg-background"
-        >
-          <option value="">Semua Tipe</option>
-          {CONTACT_TYPE_OPTIONS.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
+          onValueChange={(v) => { setTypeFilter(v); setAreaFilter(''); setPage(1) }}
+          className="w-[150px]"
+          options={[
+            { value: '', label: 'Semua Tipe' },
+            ...CONTACT_TYPE_OPTIONS.map((t) => ({ value: t, label: t })),
+          ]}
+        />
 
         {/* Department searchable combobox */}
         <SearchPicker<Department>
@@ -337,16 +338,17 @@ export default function Contacts() {
         />
 
         {/* Status filter */}
-        <select
+        <SelectField
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
-          className="text-sm border rounded-md px-3 py-1.5 bg-background"
-        >
-          <option value="">Semua Status</option>
-          <option value="unchecked">Belum dicek</option>
-          <option value="valid">Terdaftar</option>
-          <option value="invalid">Tidak valid</option>
-        </select>
+          onValueChange={(v) => { setStatusFilter(v); setPage(1) }}
+          className="w-[150px]"
+          options={[
+            { value: '', label: 'Semua Status' },
+            { value: 'unchecked', label: 'Belum dicek' },
+            { value: 'valid', label: 'Terdaftar' },
+            { value: 'invalid', label: 'Tidak valid' },
+          ]}
+        />
 
         <div className="ml-auto flex items-center gap-2">
           <button

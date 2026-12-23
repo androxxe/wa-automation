@@ -14,12 +14,14 @@ let lastRestartAt = 0
  *
  * Orchestration:
  *   1. Publish a restart command to the worker and wait for its ack.
- *   2. Worker rejects the command (409) if it has active jobs, so we never
- *      kill a send mid-flight (avoids duplicate WhatsApp messages).
+ *   2. Worker rejects the command (409) if it has active jobs unless the
+ *      caller explicitly requests `force: true` (force restart interrupts
+ *      active jobs and may cause retried/duplicate sends).
  *   3. When worker accepts, both processes exit cleanly; Docker Compose
  *      `restart: unless-stopped` brings the containers back up.
  */
-router.post('/restart', requireAdmin, async (_req, res) => {
+router.post('/restart', requireAdmin, async (req, res) => {
+  const force = (req.body as { force?: unknown } | undefined)?.force === true
   const now = Date.now()
   if (now - lastRestartAt < RESTART_MIN_INTERVAL_MS) {
     res.status(429).json({ ok: false, error: 'Restart already in progress. Please wait.' })
@@ -54,7 +56,7 @@ router.post('/restart', requireAdmin, async (_req, res) => {
       })
 
       redis
-        .publish(SYSTEM_COMMAND_CHANNEL, JSON.stringify({ cmd: 'restart', requestId }))
+        .publish(SYSTEM_COMMAND_CHANNEL, JSON.stringify({ cmd: 'restart', requestId, force }))
         .catch((err) => {
           if (settled) return
           settled = true
@@ -76,7 +78,7 @@ router.post('/restart', requireAdmin, async (_req, res) => {
       return
     }
 
-    console.log(`[system] restart accepted (requestId=${requestId}) — exiting API for Docker restart`)
+    console.log(`[system] restart accepted (requestId=${requestId}, force=${force}) — exiting API for Docker restart`)
     res.status(202).json({ ok: true, data: { restarting: true, requestId } })
     res.on('finish', () => {
       setTimeout(() => process.exit(0), 500)

@@ -1,6 +1,19 @@
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { apiFetch } from '@/lib/utils'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -8,8 +21,10 @@ function sleep(ms: number): Promise<void> {
 
 export default function RestartButton() {
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [forceRestart, setForceRestart] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [errorBusy, setErrorBusy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   async function waitForApi(): Promise<boolean> {
@@ -32,13 +47,18 @@ export default function RestartButton() {
     return false
   }
 
-  async function handleConfirm() {
+  async function runRestart(force: boolean) {
     setSubmitting(true)
     setError(null)
+    setErrorBusy(false)
     try {
-      await apiFetch('/api/system/restart', { method: 'POST' })
+      await apiFetch('/api/system/restart', {
+        method: 'POST',
+        body: JSON.stringify({ force }),
+      })
       setConfirmOpen(false)
       setRestarting(true)
+      setForceRestart(false)
       const ok = await waitForApi()
       if (ok) {
         await sleep(600)
@@ -48,8 +68,10 @@ export default function RestartButton() {
         setError('Server belum kembali setelah 2 menit. Cek log container lalu refresh manual.')
       }
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
       setConfirmOpen(false)
-      setError(err instanceof Error ? err.message : String(err))
+      setError(message)
+      setErrorBusy(message.includes('job aktif'))
     } finally {
       setSubmitting(false)
     }
@@ -59,49 +81,90 @@ export default function RestartButton() {
     <>
       <button
         type="button"
-        onClick={() => { setError(null); setConfirmOpen(true) }}
+        onClick={() => { setError(null); setErrorBusy(false); setForceRestart(false); setConfirmOpen(true) }}
         className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
       >
         <RotateCcw className="h-4 w-4 shrink-0" />
         Restart Services
       </button>
 
-      {confirmOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center">
-          <button
-            type="button"
-            aria-label="Close"
-            className="absolute inset-0 bg-black/50"
-            onClick={() => { if (!submitting) setConfirmOpen(false) }}
-          />
-          <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
-            <h3 className="font-semibold">Restart API & Worker?</h3>
-            <p className="text-sm text-muted-foreground">
+      <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!submitting) setConfirmOpen(open) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart API & Worker?</AlertDialogTitle>
+            <AlertDialogDescription>
               Semua proses aplikasi (API + worker/browser agent) akan di-restart. Job yang sedang
-              berjalan harus selesai dulu; kalau masih ada job aktif, restart akan ditolak.
-              Sesi WhatsApp tetap tersimpan di profile.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                disabled={submitting}
-                className="border text-sm px-4 py-2 rounded-md disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={submitting}
-                className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
-              >
-                {submitting ? 'Restarting…' : 'Restart Now'}
-              </button>
+              berjalan harus selesai dulu; kalau masih ada job aktif, restart akan ditolak kecuali
+              kamu memilih Force Restart. Sesi WhatsApp tetap tersimpan di profile.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+            <Checkbox
+              id="restart-force"
+              checked={forceRestart}
+              onCheckedChange={(v) => setForceRestart(v === true)}
+            />
+            <div className="space-y-1">
+              <Label htmlFor="restart-force" className="cursor-pointer text-amber-800">
+                Force Restart
+              </Label>
+              <p className="text-xs text-amber-700">
+                Hentikan paksa job aktif (kirim/polling/validasi). Pesan yang sedang dikirim bisa
+                terputus dan di-retry — berisiko duplicate send.
+              </p>
             </div>
           </div>
-        </div>
-      )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={submitting}
+              onClick={(e) => {
+                e.preventDefault()
+                void runRestart(forceRestart)
+              }}
+              className={forceRestart ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
+            >
+              {submitting ? 'Restarting…' : forceRestart ? 'Force Restart Now' : 'Restart Now'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={error !== null}
+        onOpenChange={(open) => { if (!open) { setError(null); setErrorBusy(false) } }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart gagal</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">{error}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {errorBusy && (
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              <strong>Force Restart</strong> akan menghentikan paksa job yang sedang berjalan. Pesan
+              yang sedang dikirim bisa terputus dan di-retry — berisiko duplicate send.
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Close</AlertDialogCancel>
+            {errorBusy && (
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={(e) => {
+                  e.preventDefault()
+                  setError(null)
+                  setErrorBusy(false)
+                  void runRestart(true)
+                }}
+              >
+                Force Restart
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {restarting && (
         <div className="fixed inset-0 z-[100] bg-background/95 flex items-center justify-center p-4">
@@ -113,30 +176,9 @@ export default function RestartButton() {
                 API dan worker sedang dimulai ulang. Halaman akan reload otomatis setelah server kembali.
               </p>
             </div>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center">
-          <button
-            type="button"
-            aria-label="Close"
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setError(null)}
-          />
-          <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
-            <h3 className="font-semibold">Restart gagal</h3>
-            <p className="text-sm text-muted-foreground break-words">{error}</p>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setError(null)}
-                className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md"
-              >
-                Close
-              </button>
-            </div>
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+              Reload page
+            </Button>
           </div>
         </div>
       )}

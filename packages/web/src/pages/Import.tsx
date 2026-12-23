@@ -3,6 +3,9 @@ import { ArrowLeft } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import { TYPE_BADGE } from '@/lib/typeBadges'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
 import type { AppConfigData, ContactTypeTree, ContactType, ColumnMapping, ParsedSheet, UploadedFileInfo } from '@aice/shared'
 
 // Keep in sync with CONTACT_TYPES in packages/shared/src/index.ts
@@ -179,48 +182,42 @@ export default function Import() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="upload-type" className="text-xs font-medium">Tipe</label>
-                <select
+                <Label htmlFor="upload-type" className="text-xs">Tipe</Label>
+                <SelectField
                   id="upload-type"
                   value={uploadContactType}
-                  onChange={(e) => setUploadContactType(e.target.value as ContactType)}
-                  className="w-full text-sm rounded-md border bg-background px-3 py-1.5"
-                >
-                  {CONTACT_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
+                  onValueChange={(v) => setUploadContactType(v as ContactType)}
+                  options={CONTACT_TYPES.map((t) => ({ value: t, label: t }))}
+                />
               </div>
               <div className="space-y-1">
-                <label htmlFor="upload-dept" className="text-xs font-medium">Department</label>
-                <input
+                <Label htmlFor="upload-dept" className="text-xs">Department</Label>
+                <Input
                   id="upload-dept"
                   value={uploadDept}
                   onChange={(e) => setUploadDept(e.target.value)}
                   placeholder="Department 1"
-                  className="w-full text-sm rounded-md border bg-background px-3 py-1.5"
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="upload-area" className="text-xs font-medium">Area</label>
-                <input
+                <Label htmlFor="upload-area" className="text-xs">Area</Label>
+                <Input
                   id="upload-area"
                   value={uploadArea}
                   onChange={(e) => setUploadArea(e.target.value)}
                   placeholder="Aceh Barat"
-                  className="w-full text-sm rounded-md border bg-background px-3 py-1.5"
                 />
               </div>
             </div>
             <div className="space-y-1">
-              <label htmlFor="upload-file" className="text-xs font-medium">File</label>
-              <input
+              <Label htmlFor="upload-file" className="text-xs">File</Label>
+              <Input
                 key={fileInputKey}
                 id="upload-file"
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+                className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
               />
               {uploadFile && (
                 <p className="text-xs text-muted-foreground">

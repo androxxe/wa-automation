@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
+import { useToast } from '@/lib/toast'
+import { useConfirm } from '@/lib/confirm'
 import type { AppConfigData } from '@aice/shared'
 
 interface UnexpireResult { unexpired: number }
@@ -31,6 +37,8 @@ function formatDays(days: number[]): string {
 
 export default function Settings() {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const confirm = useConfirm()
   const [target, setTarget] = useState('')
   const [rate, setRate]     = useState('')
   const [saved, setSaved]   = useState(false)
@@ -101,16 +109,18 @@ export default function Settings() {
         method: 'POST',
       }),
     onSuccess: (result) => {
-      alert(
-        result.unexpired > 0
+      toast({
+        title: result.unexpired > 0 ? 'Messages unexpired' : 'Nothing to unexpire',
+        description: result.unexpired > 0
           ? `${result.unexpired} message${result.unexpired !== 1 ? 's' : ''} moved back to SENT for reply polling.`
           : 'No expired messages to unexpire.',
-      )
+        variant: 'success',
+      })
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign'] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages'] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Failed to unexpire messages', description: String(e), variant: 'destructive' }),
   })
 
   const manualPollMutation = useMutation({
@@ -123,7 +133,7 @@ export default function Settings() {
     onSuccess: (result) => {
       setManualPollResult(result)
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Manual poll failed', description: String(e), variant: 'destructive' }),
   })
 
   const handleManualPoll = () => {
@@ -133,11 +143,11 @@ export default function Settings() {
       .filter(Boolean)
 
     if (phones.length === 0) {
-      alert('Enter at least one phone number')
+      toast({ title: 'Enter at least one phone number', variant: 'destructive' })
       return
     }
     if (phones.length > 100) {
-      alert('Maximum 100 phone numbers per request')
+      toast({ title: 'Maximum 100 phone numbers per request', variant: 'destructive' })
       return
     }
 
@@ -163,26 +173,24 @@ export default function Settings() {
         </p>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="default-target" className="text-sm font-medium">Target replies per area</label>
-            <input
+            <Label htmlFor="default-target">Target replies per area</Label>
+            <Input
               id="default-target"
               type="number"
               min={1}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="default-rate" className="text-sm font-medium">Expected reply rate (%)</label>
-            <input
+            <Label htmlFor="default-rate">Expected reply rate (%)</Label>
+            <Input
               id="default-rate"
               type="number"
               min={1}
               max={100}
               value={rate}
               onChange={(e) => setRate(e.target.value)}
-              className="w-full border rounded-md px-3 py-1.5 text-sm bg-background"
             />
           </div>
         </div>
@@ -239,26 +247,26 @@ export default function Settings() {
         )}
         {config && (
           <div className="flex items-center gap-3 pt-1">
-            <label htmlFor="poll-concurrency" className="text-sm font-medium whitespace-nowrap">
+            <Label htmlFor="poll-concurrency" className="whitespace-nowrap">
               Concurrency
-            </label>
-            <select
+            </Label>
+            <SelectField
               id="poll-concurrency"
-              value={config.replyPollConcurrency}
-              onChange={(e) => {
-                const val = parseInt(e.target.value, 10)
+              value={String(config.replyPollConcurrency)}
+              onValueChange={(v) => {
+                const val = parseInt(v, 10)
                 apiFetch('/api/config', {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ replyPollConcurrency: val }),
                 }).then(() => queryClient.invalidateQueries({ queryKey: ['config'] }))
               }}
-              className="border rounded-md px-2 py-1 text-sm bg-background"
-            >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>{n} agent{n > 1 ? 's' : ''}</option>
-              ))}
-            </select>
+              className="w-[130px]"
+              options={[1, 2, 3, 4, 5].map((n) => ({
+                value: String(n),
+                label: `${n} agent${n > 1 ? 's' : ''}`,
+              }))}
+            />
             <span className="text-xs text-muted-foreground">
               {config.replyPollConcurrency > 1
                 ? 'Multiple agents poll simultaneously — may steal window focus on macOS'
@@ -355,9 +363,14 @@ export default function Settings() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (confirm('Unexpire ALL expired messages across every campaign? They will be moved back to SENT for reply polling.'))
-                  unexpireAllMutation.mutate()
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Unexpire all expired messages?',
+                  description: 'All EXPIRED messages across every campaign will be moved back to SENT for reply polling.',
+                  confirmLabel: 'Unexpire all',
+                  destructive: true,
+                })
+                if (ok) unexpireAllMutation.mutate()
               }}
               disabled={unexpireAllMutation.isPending}
               className="border text-sm px-4 py-2 rounded-md hover:bg-accent disabled:opacity-50 whitespace-nowrap"
@@ -375,12 +388,12 @@ export default function Settings() {
           system missed (expired messages, FAILED status drift, agent offline, etc.). If no unreplied message
           is found, the latest message for that phone is used as a fallback anchor. One number per line or comma-separated.
         </p>
-        <textarea
+        <Textarea
           value={manualPhones}
           onChange={(e) => setManualPhones(e.target.value)}
           placeholder={'08123456789\n08234567890\n+6281345678901'}
           rows={5}
-          className="w-full border rounded-md px-3 py-2 text-sm bg-background font-mono resize-y"
+          className="font-mono resize-y"
         />
         <div className="flex items-center gap-3">
           <button

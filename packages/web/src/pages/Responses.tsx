@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import Pagination from '@/components/Pagination'
 import ReplyConversationModal from '@/components/ReplyConversationModal'
+import { Input } from '@/components/ui/input'
+import { SelectField } from '@/components/ui/select'
+import { useToast } from '@/lib/toast'
 import type { AppConfigData, ReplyCategory, ConversationEntry } from '@aice/shared'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -206,13 +209,13 @@ function CampaignPicker({
       {open && (
         <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-[280px] rounded-lg border bg-popover shadow-md">
           <div className="p-2 border-b">
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari campaign…"
               ref={(el) => { if (el) el.focus() }}
-              className="w-full text-sm rounded border bg-background px-2 py-1 outline-none"
+              className="h-8"
             />
           </div>
           <div className="max-h-52 overflow-y-auto">
@@ -253,6 +256,7 @@ function CampaignPicker({
 // ─── Export Dropdown ──────────────────────────────────────────────────────────
 
 function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaigns: Campaign[] }) {
+  const { toast } = useToast()
   const [open, setOpen]           = useState(false)
   const [downloading, setDl]      = useState(false)
   const [selCampaign, setSelCamp] = useState(campaignId)
@@ -278,7 +282,7 @@ function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaig
       const res = await fetch(`/api/export/report-xlsx?campaignId=${selCampaign}`)
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }))
-        alert(`Download failed: ${(err as { error: string }).error}`)
+        toast({ title: 'Download failed', description: (err as { error: string }).error, variant: 'destructive' })
         return
       }
       const blob = await res.blob()
@@ -292,7 +296,7 @@ function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaig
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (err) {
-      alert(`Download failed: ${String(err)}`)
+      toast({ title: 'Download failed', description: String(err), variant: 'destructive' })
     } finally {
       setDl(false)
     }
@@ -331,7 +335,7 @@ function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaig
                   a.click()
                   document.body.removeChild(a)
                 })
-                .catch((err) => alert(`Generate failed: ${err instanceof Error ? err.message : String(err)}`))
+                .catch((err) => toast({ title: 'Generate failed', description: err instanceof Error ? err.message : String(err), variant: 'destructive' }))
               setOpen(false)
             }}
           >
@@ -395,6 +399,7 @@ function StatsBar({ stats }: { stats: RepliesResponse['stats'] }) {
 
 export default function Responses() {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [filterCampaignId,   setFilterCampaignId]   = useState('')
   const [filterCampaignType, setFilterCampaignType] = useState('')
   const [filterBulan,        setFilterBulan]        = useState('')
@@ -464,7 +469,7 @@ export default function Responses() {
         return next
       })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Update failed', description: String(e), variant: 'destructive' }),
   })
 
   const pollMutation = useMutation({
@@ -476,12 +481,19 @@ export default function Responses() {
       }),
     onSuccess: (result) => {
       const q = result.queued[0]
-      alert(q
-        ? `Poll queued for ${q.phone} (agent #${q.agentId})${q.mode === 'fallback_latest' ? ' — checking latest' : ''}`
-        : `Poll skipped: ${result.skipped[0]?.reason ?? 'no message found'}`)
+      toast(q
+        ? {
+            title: 'Poll queued',
+            description: `${q.phone} (agent #${q.agentId})${q.mode === 'fallback_latest' ? ' — checking latest' : ''}`,
+            variant: 'success',
+          }
+        : {
+            title: 'Poll skipped',
+            description: result.skipped[0]?.reason ?? 'no message found',
+          })
       queryClient.invalidateQueries({ queryKey: ['replies'] })
     },
-    onError: (e) => alert(String(e)),
+    onError: (e) => toast({ title: 'Poll failed', description: String(e), variant: 'destructive' }),
     onSettled: () => setPollingPhone(null),
   })
 
@@ -518,57 +530,50 @@ export default function Responses() {
           className="w-64"
         />
 
-        <select
+        <SelectField
           value={filterCampaignType}
-          onChange={(e) => updateFilter(setFilterCampaignType)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All Types</option>
-          {uniqueTypes.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
+          onValueChange={updateFilter(setFilterCampaignType)}
+          className="w-[140px]"
+          options={[
+            { value: '', label: 'All Types' },
+            ...uniqueTypes.map((t) => ({ value: t, label: t })),
+          ]}
+        />
 
-        <select
+        <SelectField
           value={filterBulan}
-          onChange={(e) => updateFilter(setFilterBulan)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All Months</option>
-          {uniqueBulans.map((b) => (
-            <option key={b} value={b}>{b}</option>
-          ))}
-        </select>
+          onValueChange={updateFilter(setFilterBulan)}
+          className="w-[140px]"
+          options={[
+            { value: '', label: 'All Months' },
+            ...uniqueBulans.map((b) => ({ value: b, label: b })),
+          ]}
+        />
 
-        <select
+        <SelectField
           value={filterCategory}
-          onChange={(e) => updateFilter(setFilterCategory)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          {CATEGORIES.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+          onValueChange={updateFilter(setFilterCategory)}
+          className="w-[160px]"
+          options={CATEGORIES}
+        />
 
-        <select
+        <SelectField
           value={filterJawaban}
-          onChange={(e) => updateFilter(setFilterJawaban)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          {JAWABAN_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+          onValueChange={updateFilter(setFilterJawaban)}
+          className="w-[150px]"
+          options={JAWABAN_OPTIONS}
+        />
 
-        <select
+        <SelectField
           value={filterConversation}
-          onChange={(e) => updateFilter(setFilterConversation)(e.target.value)}
-          className="text-sm rounded-md border bg-background px-3 py-1.5"
-        >
-          <option value="">All Conversations</option>
-          <option value="1">Has conversation</option>
-          <option value="0">No conversation</option>
-        </select>
+          onValueChange={updateFilter(setFilterConversation)}
+          className="w-[170px]"
+          options={[
+            { value: '', label: 'All Conversations' },
+            { value: '1', label: 'Has conversation' },
+            { value: '0', label: 'No conversation' },
+          ]}
+        />
 
         {(filterCampaignId || filterCampaignType || filterBulan || filterCategory || filterJawaban || filterConversation) && (
           <button
@@ -670,47 +675,47 @@ export default function Responses() {
 
                 {/* Jawaban */}
                 <td className="px-3 py-2.5 whitespace-nowrap">
-                  <select
+                  <SelectField
                     value={drafts[r.id]?.jawaban ?? (r.jawaban === null ? 'null' : String(r.jawaban))}
-                    onChange={(e) => {
-                      const nextJawaban = e.target.value
+                    onValueChange={(nextJawaban) => {
                       const currentCategory = drafts[r.id]?.category ?? (r.claudeCategory ?? '')
                       setDrafts((prev) => ({
                         ...prev,
                         [r.id]: { category: currentCategory, jawaban: nextJawaban },
                       }))
                     }}
-                    className="text-xs rounded border bg-background px-2 py-1"
-                  >
-                    <option value="1">Ya</option>
-                    <option value="0">Tidak</option>
-                    <option value="null">Tidak Jelas</option>
-                  </select>
+                    className="h-7 w-[110px] text-xs"
+                    options={[
+                      { value: '1', label: 'Ya' },
+                      { value: '0', label: 'Tidak' },
+                      { value: 'null', label: 'Tidak Jelas' },
+                    ]}
+                  />
                 </td>
 
                 {/* Category */}
                 <td className="px-3 py-2.5 whitespace-nowrap">
                   <div className="space-y-1">
-                    <select
+                    <SelectField
                       value={drafts[r.id]?.category ?? (r.claudeCategory ?? '')}
-                      onChange={(e) => {
-                        const nextCategory = e.target.value
+                      onValueChange={(nextCategory) => {
                         const currentJawaban = drafts[r.id]?.jawaban ?? (r.jawaban === null ? 'null' : String(r.jawaban))
                         setDrafts((prev) => ({
                           ...prev,
                           [r.id]: { category: nextCategory, jawaban: currentJawaban },
                         }))
                       }}
-                      className="text-xs rounded border bg-background px-2 py-1 min-w-[120px]"
-                    >
-                      <option value="">—</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="denied">Denied</option>
-                      <option value="question">Question</option>
-                      <option value="unclear">Unclear</option>
-                      <option value="invalid">Invalid</option>
-                      <option value="other">Other</option>
-                    </select>
+                      className="h-7 min-w-[120px] text-xs"
+                      options={[
+                        { value: '', label: '—' },
+                        { value: 'confirmed', label: 'Confirmed' },
+                        { value: 'denied', label: 'Denied' },
+                        { value: 'question', label: 'Question' },
+                        { value: 'unclear', label: 'Unclear' },
+                        { value: 'invalid', label: 'Invalid' },
+                        { value: 'other', label: 'Other' },
+                      ]}
+                    />
                     {(drafts[r.id]?.category ?? r.claudeCategory) && (
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium inline-flex items-center gap-1 w-fit ${CATEGORY_COLORS[(drafts[r.id]?.category ?? r.claudeCategory ?? '') as ReplyCategory] ?? ''}`}>
                         {r.claudeSentiment && (
@@ -808,18 +813,15 @@ export default function Responses() {
 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           Rows per page
-          <select
-            value={pageSize}
-            onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}
-            className="text-sm rounded-md border bg-background px-2 py-1"
-          >
-            {[25, 50, 100, 200].map((size) => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
-        </label>
+          <SelectField
+            value={String(pageSize)}
+            onValueChange={(v) => { setPageSize(Number(v)); setPage(1) }}
+            className="h-8 w-[80px]"
+            options={[25, 50, 100, 200].map((size) => ({ value: String(size), label: String(size) }))}
+          />
+        </div>
         <Pagination
           page={page}
           pages={pages}

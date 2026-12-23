@@ -2,6 +2,10 @@ import { useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
 
 interface UnrepliedPhone {
   phone: string
@@ -134,18 +138,18 @@ export default function NewReply() {
 
         {/* Phone input */}
         <div className="space-y-1.5">
-          <label htmlFor="reply-phone" className="text-sm font-medium">
+          <Label htmlFor="reply-phone">
             Phone <span className="text-destructive">*</span>
-          </label>
+          </Label>
           <div className="flex gap-2">
-            <input
+            <Input
               type="text"
               id="reply-phone"
               value={phone}
               onChange={(e) => { setPhone(e.target.value); setLookupResult(null); setLookupError(null); setSuccess(null) }}
               onBlur={() => lookupPhone(phone)}
               placeholder="+6289673681925"
-              className="flex-1 border rounded-md px-3 py-2 text-sm bg-background font-mono"
+              className="flex-1 font-mono"
               required
             />
             <button
@@ -173,27 +177,27 @@ export default function NewReply() {
 
         {/* Campaign (readonly) */}
         <div className="space-y-1.5">
-          <label htmlFor="reply-campaign" className="text-sm font-medium text-muted-foreground">Campaign</label>
-          <input
+          <Label htmlFor="reply-campaign" className="text-muted-foreground">Campaign</Label>
+          <Input
             type="text"
             id="reply-campaign"
             value={selectedPhone?.campaignName ?? ''}
             readOnly
-            className="w-full border rounded-md px-3 py-2 text-sm bg-muted/50 text-muted-foreground"
+            className="bg-muted/50 text-muted-foreground"
           />
         </div>
 
         {/* Reply text */}
         <div className="space-y-1.5">
-          <label htmlFor="reply-body" className="text-sm font-medium">
+          <Label htmlFor="reply-body">
             Reply Text <span className="text-destructive">*</span>
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="reply-body"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={4}
-            className="w-full border rounded-md px-3 py-2 text-sm bg-background resize-y"
+            className="resize-y"
             placeholder="Type the reply message from WhatsApp…"
             required
           />
@@ -202,61 +206,48 @@ export default function NewReply() {
         {/* Jawaban + Category row */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="reply-jawaban" className="text-sm font-medium">
+            <Label htmlFor="reply-jawaban">
               Jawaban <span className="text-destructive">*</span>
-            </label>
-            <select
+            </Label>
+            <SelectField
               id="reply-jawaban"
-              value={jawaban}
-              onChange={(e) => setJawaban(Number(e.target.value))}
-              className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-            >
-              {JAWABAN_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              value={String(jawaban)}
+              onValueChange={(v) => setJawaban(Number(v))}
+              options={JAWABAN_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
+            />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="reply-category" className="text-sm font-medium">
+            <Label htmlFor="reply-category">
               Category <span className="text-destructive">*</span>
-            </label>
-            <select
+            </Label>
+            <SelectField
               id="reply-category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-              required
-            >
-              <option value="" disabled>
-                Select…
-              </option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onValueChange={setCategory}
+              options={[
+                { value: '', label: 'Select…', disabled: true },
+                ...CATEGORIES.map((c) => ({ value: c, label: c })),
+              ]}
+            />
           </div>
         </div>
 
         {/* Photo upload */}
         <div className="space-y-1.5">
-          <label htmlFor="reply-photo" className="text-sm font-medium">
+          <Label htmlFor="reply-photo">
             Proof Photo <span className="text-destructive">*</span>
-          </label>
+          </Label>
           <p className="text-xs text-muted-foreground">
             Screenshot WhatsApp dari HP yang menunjukkan balasan
           </p>
           <div className="flex items-center gap-3">
-            <input
+            <Input
               ref={fileRef}
               id="reply-photo"
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              className="text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground"
+              className="cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground"
             />
             {photoName && (
               <span className="text-sm text-muted-foreground truncate max-w-[200px]">

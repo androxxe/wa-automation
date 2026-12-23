@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import { CONTACT_TYPE_OPTIONS } from '@/lib/typeBadges'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 
 interface AreaInfo {
   areaId:       string
@@ -153,20 +156,20 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
         {filtered.map((area) => {
           const hasValidated = area.validated > 0
           return (
-            <label
+            <div
               key={area.areaId}
-              className={`flex items-start gap-2 py-1 cursor-pointer select-none ${hasValidated ? 'opacity-60' : ''}`}
+              className={`flex items-start gap-2 py-1 select-none ${hasValidated ? 'opacity-60' : ''}`}
             >
-              <input
-                type="checkbox"
+              <Checkbox
+                id={`validasi-area-${area.areaId}`}
                 checked={selectedIds.has(area.areaId)}
-                onChange={() => toggleArea(area.areaId)}
-                className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
+                onCheckedChange={() => toggleArea(area.areaId)}
+                className="mt-0.5 shrink-0"
               />
-              <span className="flex-1 min-w-0">
+              <Label htmlFor={`validasi-area-${area.areaId}`} className="flex-1 min-w-0 font-normal cursor-pointer">
                 <span className="text-sm block truncate">{area.name}</span>
                 <span className="text-xs text-muted-foreground block truncate">{area.department}</span>
-              </span>
+              </Label>
               {hasValidated ? (
                 <span className="flex flex-col items-end text-xs tabular-nums leading-tight">
                   <span className="flex items-center gap-1 text-green-600 whitespace-nowrap">
@@ -188,7 +191,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
                   {area.unchecked.toLocaleString('id-ID')}
                 </span>
               )}
-            </label>
+            </div>
           )
         })}
 
@@ -219,29 +222,29 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
 
         {/* Limit per area input */}
         <div className="space-y-2">
-          <label htmlFor="validasi-limit" className="block text-sm text-muted-foreground">
+          <Label htmlFor="validasi-limit" className="block text-muted-foreground">
             Limit per area
-          </label>
-          <input
+          </Label>
+          <Input
             id="validasi-limit"
             type="number"
             min={1}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isLoading || noLimit}
-            className="w-full text-sm rounded-md border px-3 py-2 bg-background disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ring"
             onKeyDown={(e) => { if (e.key === 'Enter') handleConfirm() }}
           />
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="validasi-no-limit"
               checked={noLimit}
-              onChange={(e) => setNoLimit(e.target.checked)}
+              onCheckedChange={(v) => setNoLimit(v === true)}
               disabled={isLoading}
-              className="rounded border-gray-300 text-primary focus:ring-primary"
             />
-            <span className="text-sm">Tanpa limit per area</span>
-          </label>
+            <Label htmlFor="validasi-no-limit" className="font-normal cursor-pointer">
+              Tanpa limit per area
+            </Label>
+          </div>
         </div>
 
         {/* Area selection */}
@@ -252,12 +255,11 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
         ) : (
           <>
             {/* Search */}
-            <input
+            <Input
               type="text"
               placeholder="Cari area / department..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full text-sm rounded-md border px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring"
             />
 
             {/* Scrollable area list */}
