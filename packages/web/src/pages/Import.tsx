@@ -31,12 +31,16 @@ interface ImportState {
 
 function FileHeader({ file }: { file: SelectedFile }) {
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
       <p className="text-sm font-medium">{file.areaName}</p>
       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TYPE_BADGE[file.contactType] ?? ''}`}>
         {file.contactType}
       </span>
-      {file.fileName && <span className="text-xs text-muted-foreground">{file.fileName}</span>}
+      {file.fileName && (
+        <span className="max-w-full truncate text-xs text-muted-foreground" title={file.fileName}>
+          {file.fileName}
+        </span>
+      )}
     </div>
   )
 }
@@ -159,7 +163,7 @@ export default function Import() {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="min-w-0 max-w-2xl space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Import Contacts</h2>
         <p className="text-muted-foreground">Upload an xlsx/csv file from your computer and confirm the column mapping</p>
@@ -173,7 +177,7 @@ export default function Import() {
 
       {state.step === 'scan' && (
         <>
-          <div className="rounded-lg border bg-card p-5 space-y-4">
+          <div className="rounded-lg border bg-card p-4 space-y-4 sm:p-5">
             <div>
               <h3 className="font-semibold">Upload File</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -217,7 +221,7 @@ export default function Import() {
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-accent"
+                className="w-full min-w-0 max-w-full cursor-pointer text-xs file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1.5 file:text-xs file:font-medium hover:file:bg-accent sm:text-sm sm:file:mr-3 sm:file:px-3 sm:file:text-sm"
               />
               {uploadFile && (
                 <p className="text-xs text-muted-foreground">
@@ -229,7 +233,7 @@ export default function Import() {
               type="button"
               onClick={handleUpload}
               disabled={!canUpload || isLoading}
-              className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
+              className="w-full bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50 sm:w-auto"
             >
               {uploading ? 'Uploading…' : parseMutation.isPending ? 'Parsing…' : 'Upload & Parse'}
             </button>
@@ -253,7 +257,7 @@ export default function Import() {
                   </div>
                   {typeNode.departments.map((dept) => (
                     <div key={dept.name}>
-                      <p className="px-6 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/40">
+                      <p className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/40 break-words sm:px-6">
                         {dept.name}
                       </p>
                       {dept.areas.map((area) => (
@@ -274,10 +278,12 @@ export default function Import() {
                             parseMutation.mutate(area.fileId)
                           }}
                           disabled={isLoading}
-                          className="w-full text-left px-10 py-2.5 text-sm hover:bg-accent transition-colors flex justify-between items-center"
+                          className="w-full text-left px-4 py-2.5 text-sm hover:bg-accent transition-colors flex justify-between items-center gap-2 sm:px-10"
                         >
-                          <span>{area.name}</span>
-                          <span className="text-xs text-muted-foreground">{area.fileName}</span>
+                          <span className="truncate min-w-0 flex-1" title={area.name}>{area.name}</span>
+                          <span className="shrink-0 max-w-[50%] truncate text-right text-xs text-muted-foreground sm:max-w-[65%]" title={area.fileName}>
+                            {area.fileName}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -309,7 +315,7 @@ export default function Import() {
             </p>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {state.parsed.headers.map((h) => (
-                <span key={h} className="text-xs bg-muted px-2 py-0.5 rounded">{h}</span>
+                <span key={h} className="text-xs bg-muted px-2 py-0.5 rounded max-w-full break-all">{h}</span>
               ))}
             </div>
           </div>
@@ -321,7 +327,7 @@ export default function Import() {
                 mappingMutation.mutate({ headers: state.parsed.headers, sampleRows: state.parsed.sampleRows })
               }}
               disabled={isLoading || parseMutation.isPending}
-              className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
+              className="w-full bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50 sm:w-auto"
             >
               {isLoading ? `Asking ${modelName}…` : `Suggest Column Mapping with ${modelName}`}
             </button>
@@ -347,8 +353,8 @@ export default function Import() {
           <div className="rounded-lg border divide-y">
             {Object.entries(state.confirmedMapping).map(([field, header]) => (
               <div key={field} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="text-xs font-mono w-32 text-muted-foreground">{field}</span>
-                <span className="text-sm flex-1">{header ?? '(not mapped)'}</span>
+                <span className="text-xs font-mono w-24 shrink-0 break-all text-muted-foreground sm:w-32">{field}</span>
+                <span className="text-sm flex-1 min-w-0 break-words">{header ?? '(not mapped)'}</span>
               </div>
             ))}
           </div>
@@ -356,7 +362,7 @@ export default function Import() {
             type="button"
             onClick={() => importMutation.mutate()}
             disabled={isLoading}
-            className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50"
+            className="w-full bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50 sm:w-auto"
           >
             {isLoading ? 'Importing…' : 'Confirm and Import'}
           </button>
@@ -364,10 +370,10 @@ export default function Import() {
       )}
 
       {state.step === 'done' && state.result && state.selectedFile && (
-        <div className="rounded-lg border p-6 space-y-3 bg-card">
+        <div className="rounded-lg border p-4 space-y-3 bg-card sm:p-6">
           <FileHeader file={state.selectedFile} />
           <p className="font-semibold">Import complete</p>
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-3 gap-2 text-center sm:gap-4">
             <div>
               <p className="text-2xl font-bold text-green-600">{state.result.imported}</p>
               <p className="text-xs text-muted-foreground">Imported</p>

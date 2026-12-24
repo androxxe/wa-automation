@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import { CONTACT_TYPE_OPTIONS, TYPE_BADGE } from '@/lib/typeBadges'
 import ValidasiModal from '@/components/ValidasiModal'
+import TableScroll from '@/components/TableScroll'
 import { Input } from '@/components/ui/input'
 import { SelectField } from '@/components/ui/select'
 
@@ -103,11 +104,11 @@ function SearchPicker<T>({
   }, [])
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative w-full sm:w-auto" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="text-sm rounded-md border bg-background px-3 py-1.5 text-left flex items-center gap-2 min-w-[160px]"
+        className="text-sm rounded-md border bg-background px-3 py-1.5 text-left flex items-center gap-2 w-full min-w-0 sm:w-auto sm:min-w-[160px]"
       >
         <span className="truncate">
           {value
@@ -118,7 +119,7 @@ function SearchPicker<T>({
       </button>
 
       {open && (
-        <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-[200px] rounded-lg border bg-popover shadow-md">
+        <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-0 sm:min-w-[200px] max-w-[calc(100vw-2rem)] rounded-lg border bg-popover shadow-md">
           <div className="p-2 border-b">
             <Input
               type="text"
@@ -279,8 +280,8 @@ export default function Contacts() {
   return (
     <div className="space-y-4">
       {/* Row 1: Title + Search */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight">Contacts</h2>
           <p className="text-muted-foreground">
             {data ? `${data.total.toLocaleString()} total` : 'Loading...'}
@@ -291,7 +292,7 @@ export default function Contacts() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Cari nama / no. HP…"
-          className="w-[280px]"
+          className="w-full sm:w-[280px]"
         />
       </div>
 
@@ -301,7 +302,7 @@ export default function Contacts() {
         <SelectField
           value={typeFilter}
           onValueChange={(v) => { setTypeFilter(v); setAreaFilter(''); setPage(1) }}
-          className="w-[150px]"
+          className="w-full sm:w-[150px]"
           options={[
             { value: '', label: 'Semua Tipe' },
             ...CONTACT_TYPE_OPTIONS.map((t) => ({ value: t, label: t })),
@@ -341,7 +342,7 @@ export default function Contacts() {
         <SelectField
           value={statusFilter}
           onValueChange={(v) => { setStatusFilter(v); setPage(1) }}
-          className="w-[150px]"
+          className="w-full sm:w-[150px]"
           options={[
             { value: '', label: 'Semua Status' },
             { value: 'unchecked', label: 'Belum dicek' },
@@ -350,13 +351,13 @@ export default function Contacts() {
           ]}
         />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
           <button
             type="button"
             onClick={() => setValidasiModal(true)}
             disabled={validateMutation.isPending}
             title="Cek nomor yang belum pernah divalidasi"
-            className="text-sm border rounded-md px-3 py-1.5 bg-background disabled:opacity-50 hover:bg-accent transition-colors"
+            className="text-sm border rounded-md px-3 py-1.5 bg-background disabled:opacity-50 hover:bg-accent transition-colors whitespace-nowrap"
           >
             {validateMutation.isPending ? 'Mengantrekan...' : 'Validasi WA'}
           </button>
@@ -365,7 +366,7 @@ export default function Contacts() {
             onClick={() => validateMutation.mutate({ recheck: true })}
             disabled={validateMutation.isPending}
             title="Cek ulang semua nomor termasuk yang sudah divalidasi"
-            className="text-sm border rounded-md px-3 py-1.5 bg-background disabled:opacity-50 hover:bg-accent transition-colors"
+            className="text-sm border rounded-md px-3 py-1.5 bg-background disabled:opacity-50 hover:bg-accent transition-colors whitespace-nowrap"
           >
             Cek Ulang Semua
           </button>
@@ -375,7 +376,7 @@ export default function Contacts() {
               onClick={() => cancelMutation.mutate()}
               disabled={cancelMutation.isPending}
               title="Batalkan semua validasi yang menunggu dalam antrian"
-              className="text-sm border border-red-200 rounded-md px-3 py-1.5 bg-red-50 text-red-600 disabled:opacity-50 hover:bg-red-100 transition-colors"
+              className="text-sm border border-red-200 rounded-md px-3 py-1.5 bg-red-50 text-red-600 disabled:opacity-50 hover:bg-red-100 transition-colors whitespace-nowrap"
             >
               {cancelMutation.isPending ? 'Membatalkan...' : `Batalkan (${queueStatus?.waiting ?? 0} antrian)`}
             </button>
@@ -389,8 +390,8 @@ export default function Contacts() {
         </div>
       )}
 
-      <div className="rounded-lg border overflow-hidden">
-        <table className="w-full text-sm">
+      <TableScroll className="rounded-lg border">
+        <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-muted text-muted-foreground text-xs uppercase tracking-wider">
             <tr>
               {['No', 'Store Name', 'Department', 'Area', 'Tipe', 'Phone (raw)', 'Phone (normalized)', 'Status WA', 'Aksi'].map((h) => (
@@ -437,23 +438,23 @@ export default function Contacts() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
-      <div className="flex items-center justify-between text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-between">
         <button
           type="button"
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
-          className="px-3 py-1 rounded border disabled:opacity-40"
+          className="px-3 py-1 rounded border disabled:opacity-40 whitespace-nowrap"
         >
           Previous
         </button>
-        <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+        <span className="text-muted-foreground whitespace-nowrap">Page {page} of {totalPages}</span>
         <button
           type="button"
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           disabled={page >= totalPages}
-          className="px-3 py-1 rounded border disabled:opacity-40"
+          className="px-3 py-1 rounded border disabled:opacity-40 whitespace-nowrap"
         >
           Next
         </button>

@@ -19,7 +19,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-export default function RestartButton() {
+export default function RestartButton({ onActivate }: { onActivate?: () => void }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [forceRestart, setForceRestart] = useState(false)
   const [restarting, setRestarting] = useState(false)
@@ -81,7 +81,7 @@ export default function RestartButton() {
     <>
       <button
         type="button"
-        onClick={() => { setError(null); setErrorBusy(false); setForceRestart(false); setConfirmOpen(true) }}
+        onClick={() => { onActivate?.(); setError(null); setErrorBusy(false); setForceRestart(false); setConfirmOpen(true) }}
         className="w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
       >
         <RotateCcw className="h-4 w-4 shrink-0" />

@@ -171,8 +171,8 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
                 <span className="text-xs text-muted-foreground block truncate">{area.department}</span>
               </Label>
               {hasValidated ? (
-                <span className="flex flex-col items-end text-xs tabular-nums leading-tight">
-                  <span className="flex items-center gap-1 text-green-600 whitespace-nowrap">
+                <span className="flex max-w-[55%] shrink-0 flex-col items-end text-right text-xs tabular-nums leading-tight">
+                  <span className="flex flex-wrap items-center justify-end gap-x-1 text-green-600 sm:whitespace-nowrap">
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" role="img">
                       <title>Validated</title>
                       <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
@@ -182,7 +182,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
                       <span className="text-muted-foreground">&middot; {area.unchecked.toLocaleString('id-ID')} belum</span>
                     )}
                   </span>
-                  <span className="text-muted-foreground whitespace-nowrap">
+                  <span className="text-muted-foreground sm:whitespace-nowrap">
                     {area.registered.toLocaleString('id-ID')} terdaftar / {area.invalid.toLocaleString('id-ID')} tidak valid
                   </span>
                 </span>
@@ -207,7 +207,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
   const selectedRecheckCount = areas.filter((a) => selectedIds.has(a.areaId) && a.unchecked === 0).length
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
       {/* Backdrop */}
       <button
         type="button"
@@ -217,7 +217,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
       />
 
       {/* Modal */}
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4 max-h-[85vh] flex flex-col">
+      <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col space-y-4 rounded-lg border bg-background p-4 shadow-lg sm:max-h-[85vh] sm:p-6">
         <h3 className="font-semibold text-base">Validasi WA</h3>
 
         {/* Limit per area input */}
@@ -263,7 +263,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
             />
 
             {/* Scrollable area list */}
-            <div className="overflow-y-auto flex-1 min-h-0 max-h-[40vh] space-y-4 pr-1">
+            <div className="max-h-[35dvh] min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 sm:max-h-[40vh]">
               {filteredGroups.map((g) => renderGroup(g.type, g.areas, g.filtered))}
             </div>
 
@@ -289,11 +289,11 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
         )}
 
         {/* Actions */}
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="border text-sm px-4 py-2 rounded-md hover:bg-accent transition-colors"
+            className="rounded-md border px-4 py-2 text-sm transition-colors hover:bg-accent"
           >
             Batal
           </button>
@@ -301,7 +301,7 @@ export default function ValidasiModal({ open, onClose, onConfirm }: ValidasiModa
             type="button"
             onClick={handleConfirm}
             disabled={!isValid || isLoading}
-            className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md disabled:opacity-50 transition-colors"
+            className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors disabled:opacity-50"
           >
             Mulai Validasi
           </button>

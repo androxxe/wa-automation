@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import Pagination from '@/components/Pagination'
+import TableScroll from '@/components/TableScroll'
 import ReplyConversationModal from '@/components/ReplyConversationModal'
 import ReanalyzeDialog from '@/components/ReanalyzeDialog'
 import { Input } from '@/components/ui/input'
@@ -114,7 +115,7 @@ const JAWABAN_OPTIONS: { value: string; label: string }[] = [
 function MetadataCell({ metadata }: { metadata: MessageMetadata | null }) {
   if (!metadata) return <span className="text-muted-foreground/40 text-xs">—</span>
   return (
-    <pre className="text-[10px] font-mono whitespace-pre-wrap break-all w-96 max-h-48 overflow-auto bg-muted/30 rounded p-2">
+    <pre className="text-[10px] font-mono whitespace-pre-wrap break-all w-56 sm:w-72 lg:w-96 max-h-48 overflow-auto bg-muted/30 rounded p-2">
       {JSON.stringify(metadata, null, 2)}
     </pre>
   )
@@ -210,7 +211,7 @@ function CampaignPicker({
         <span className="text-xs opacity-60 shrink-0">▾</span>
       </button>
       {open && (
-        <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-[280px] rounded-lg border bg-popover shadow-md">
+        <div className="absolute z-30 left-0 top-full mt-1 w-full min-w-0 sm:min-w-[280px] max-w-[calc(100vw-2rem)] rounded-lg border bg-popover shadow-md">
           <div className="p-2 border-b">
             <Input
               type="text"
@@ -306,18 +307,18 @@ function ExportDropdown({ campaignId, campaigns }: { campaignId: string; campaig
   }
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative w-full sm:w-auto" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         disabled={downloading}
-        className="text-sm px-4 py-2 rounded-md border flex items-center gap-1.5 disabled:opacity-50"
+        className="w-full sm:w-auto text-sm px-4 py-2 rounded-md border flex items-center justify-center gap-1.5 disabled:opacity-50"
       >
         {downloading ? 'Generating…' : 'Export'}
         <span className="text-xs opacity-60">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-72 rounded-lg border bg-popover shadow-md z-20 p-1">
+        <div className="absolute right-0 top-full mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover shadow-md z-20 p-1">
           {/* Export all responses */}
           <button
             type="button"
@@ -387,9 +388,12 @@ function StatsBar({ stats }: { stats: RepliesResponse['stats'] }) {
     { label: 'Other',     value: stats.other,     color: 'text-blue-600'   },
   ]
   return (
-    <div className="grid grid-cols-7 gap-3">
-      {items.map(({ label, value, color }) => (
-        <div key={label} className="rounded-lg border bg-card px-4 py-3 text-center">
+    <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-7">
+      {items.map(({ label, value, color }, i) => (
+        <div
+          key={label}
+          className={`rounded-lg border bg-card px-4 py-3 text-center ${i === items.length - 1 ? 'col-span-2 md:col-span-1' : ''}`}
+        >
           <p className={`text-2xl font-bold ${color}`}>{value}</p>
           <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
         </div>
@@ -514,14 +518,14 @@ export default function Responses() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight">Responses</h2>
           <p className="text-muted-foreground">Incoming replies analyzed by {modelName}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           {user?.role === 'ADMIN' && (
-            <Button variant="outline" onClick={() => setReanalyzeOpen(true)}>
+            <Button variant="outline" onClick={() => setReanalyzeOpen(true)} className="w-full sm:w-auto">
               Reanalyze AI
             </Button>
           )}
@@ -533,19 +537,19 @@ export default function Responses() {
       <StatsBar stats={stats} />
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <CampaignPicker
           value={filterCampaignId}
           onChange={updateFilter(setFilterCampaignId)}
           campaigns={campaigns}
           placeholder="All Campaigns"
-          className="w-64"
+          className="w-full sm:w-64"
         />
 
         <SelectField
           value={filterCampaignType}
           onValueChange={updateFilter(setFilterCampaignType)}
-          className="w-[140px]"
+          className="w-full sm:w-[140px]"
           options={[
             { value: '', label: 'All Types' },
             ...uniqueTypes.map((t) => ({ value: t, label: t })),
@@ -555,7 +559,7 @@ export default function Responses() {
         <SelectField
           value={filterBulan}
           onValueChange={updateFilter(setFilterBulan)}
-          className="w-[140px]"
+          className="w-full sm:w-[140px]"
           options={[
             { value: '', label: 'All Months' },
             ...uniqueBulans.map((b) => ({ value: b, label: b })),
@@ -565,21 +569,21 @@ export default function Responses() {
         <SelectField
           value={filterCategory}
           onValueChange={updateFilter(setFilterCategory)}
-          className="w-[160px]"
+          className="w-full sm:w-[160px]"
           options={CATEGORIES}
         />
 
         <SelectField
           value={filterJawaban}
           onValueChange={updateFilter(setFilterJawaban)}
-          className="w-[150px]"
+          className="w-full sm:w-[150px]"
           options={JAWABAN_OPTIONS}
         />
 
         <SelectField
           value={filterConversation}
           onValueChange={updateFilter(setFilterConversation)}
-          className="w-[170px]"
+          className="w-full sm:w-[170px]"
           options={[
             { value: '', label: 'All Conversations' },
             { value: '1', label: 'Has conversation' },
@@ -591,20 +595,20 @@ export default function Responses() {
           <button
             type="button"
             onClick={() => { setFilterCampaignId(''); setFilterCampaignType(''); setFilterBulan(''); setFilterCategory(''); setFilterJawaban(''); setFilterConversation(''); setPage(1) }}
-            className="text-xs text-muted-foreground hover:text-foreground underline"
+            className="w-full py-1 text-center text-xs text-muted-foreground hover:text-foreground underline sm:w-auto sm:py-0 sm:text-left"
           >
             Clear filters
           </button>
         )}
 
         {repliesQuery.isFetching && (
-          <span className="text-xs text-muted-foreground ml-auto">Loading…</span>
+          <span className="text-xs text-muted-foreground sm:ml-auto">Loading…</span>
         )}
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border overflow-x-auto">
-        <table className="w-full text-sm">
+      <TableScroll className="rounded-lg border">
+        <table className="w-full min-w-[1100px] text-sm">
           <thead className="bg-muted text-muted-foreground text-xs uppercase tracking-wider">
             <tr>
               {['Campaign', 'Store', 'Phone', 'Area / Dept', 'Message Sent', 'Reply', 'Summary', 'Jawaban', 'Category', 'Time', 'Screenshot', 'Update'].map((h) => (
@@ -696,7 +700,7 @@ export default function Responses() {
                         [r.id]: { category: currentCategory, jawaban: nextJawaban },
                       }))
                     }}
-                    className="h-7 w-[110px] text-xs"
+                    className="h-7 w-[100px] px-2 text-xs sm:w-[110px] sm:px-3"
                     options={[
                       { value: '1', label: 'Ya' },
                       { value: '0', label: 'Tidak' },
@@ -717,7 +721,7 @@ export default function Responses() {
                           [r.id]: { category: nextCategory, jawaban: currentJawaban },
                         }))
                       }}
-                      className="h-7 min-w-[120px] text-xs"
+                      className="h-7 min-w-[104px] px-2 text-xs sm:min-w-[120px] sm:px-3"
                       options={[
                         { value: '', label: '—' },
                         { value: 'confirmed', label: 'Confirmed' },
@@ -821,7 +825,7 @@ export default function Responses() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -834,14 +838,16 @@ export default function Responses() {
             options={[25, 50, 100, 200].map((size) => ({ value: String(size), label: String(size) }))}
           />
         </div>
-        <Pagination
-          page={page}
-          pages={pages}
-          total={data?.total ?? 0}
-          limit={pageSize}
-          onPageChange={setPage}
-          itemLabel="replies"
-        />
+        <div className="min-w-0 max-w-full overflow-x-auto">
+          <Pagination
+            page={page}
+            pages={pages}
+            total={data?.total ?? 0}
+            limit={pageSize}
+            onPageChange={setPage}
+            itemLabel="replies"
+          />
+        </div>
       </div>
 
       {/* Screenshot modal */}

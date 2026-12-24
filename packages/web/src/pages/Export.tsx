@@ -343,20 +343,20 @@ export default function Export() {
       </div>
 
       {/* Export Type Selection */}
-      <div className="rounded-lg border bg-card p-6 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
         <div>
           <p className="text-sm font-medium">Export Format</p>
         </div>
         <RadioGroup value={exportType} onValueChange={(v) => setExportType(v as 'campaign' | 'department')} className="space-y-2">
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="campaign" id="export-type-campaign" />
-            <Label htmlFor="export-type-campaign" className="font-normal cursor-pointer">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem value="campaign" id="export-type-campaign" className="mt-0.5 shrink-0" />
+            <Label htmlFor="export-type-campaign" className="font-normal cursor-pointer min-w-0 break-words">
               Campaign-Based (one sheet per campaign)
             </Label>
           </div>
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="department" id="export-type-department" />
-            <Label htmlFor="export-type-department" className="font-normal cursor-pointer">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem value="department" id="export-type-department" className="mt-0.5 shrink-0" />
+            <Label htmlFor="export-type-department" className="font-normal cursor-pointer min-w-0 break-words">
               Department-Based (one sheet per department)
             </Label>
           </div>
@@ -364,20 +364,20 @@ export default function Export() {
       </div>
 
       {/* File Format Selection */}
-      <div className="rounded-lg border bg-card p-6 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
         <div>
           <p className="text-sm font-medium">File Format</p>
         </div>
         <RadioGroup value={fileFormat} onValueChange={(v) => setFileFormat(v as 'xlsx' | 'zip')} className="space-y-2">
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="xlsx" id="format-xlsx" />
-            <Label htmlFor="format-xlsx" className="font-normal cursor-pointer">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem value="xlsx" id="format-xlsx" className="mt-0.5 shrink-0" />
+            <Label htmlFor="format-xlsx" className="font-normal cursor-pointer min-w-0 break-words">
               XLSX — screenshots embedded in the report (legacy)
             </Label>
           </div>
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="zip" id="format-zip" />
-            <Label htmlFor="format-zip" className="font-normal cursor-pointer">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem value="zip" id="format-zip" className="mt-0.5 shrink-0" />
+            <Label htmlFor="format-zip" className="font-normal cursor-pointer min-w-0 break-words">
               ZIP — report + screenshots in separate folders
             </Label>
           </div>
@@ -387,7 +387,7 @@ export default function Export() {
       {/* Basic Filters */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Month Filter */}
-        <div className="rounded-lg border bg-card p-6 space-y-3">
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
           <div>
             <label htmlFor="month-select" className="text-sm font-medium">
               Filter by Month (Optional)
@@ -406,7 +406,7 @@ export default function Export() {
         </div>
 
         {/* Campaign Type Filter */}
-        <div className="rounded-lg border bg-card p-6 space-y-3">
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
           <div>
             <label htmlFor="type-select" className="text-sm font-medium">
               Filter by Type (Optional)
@@ -427,9 +427,9 @@ export default function Export() {
 
       {/* Campaign Selection */}
       {filteredCampaigns.length > 0 && (
-        <div className="rounded-lg border bg-card p-6 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <p className="text-sm font-medium">Select Campaigns (Optional)</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {exportCampaigns.length} of {filteredCampaigns.length} selected
@@ -437,7 +437,7 @@ export default function Export() {
                 {isCampaignSubset ? ' — only checked campaigns will be exported' : ''}
               </p>
             </div>
-            <div className="flex gap-2 shrink-0">
+            <div className="flex flex-wrap gap-2 shrink-0">
               <button
                 type="button"
                 onClick={selectAllCampaigns}
@@ -476,14 +476,14 @@ export default function Export() {
           {visibleCampaigns.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
               {visibleCampaigns.map((c) => (
-                <div key={c.id} className="flex items-center gap-2 text-xs p-2 bg-muted/30 rounded">
+                <div key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs p-2 bg-muted/30 rounded">
                   <Checkbox
                     id={`export-campaign-${c.id}`}
                     checked={selectedCampaignIds.has(c.id)}
                     onCheckedChange={() => toggleCampaign(c.id)}
                     className="shrink-0"
                   />
-                  <Label htmlFor={`export-campaign-${c.id}`} className="font-medium truncate cursor-pointer">
+                  <Label htmlFor={`export-campaign-${c.id}`} className="font-medium truncate cursor-pointer min-w-0 flex-1">
                     {c.name}
                   </Label>
                   <span className="text-muted-foreground ml-auto shrink-0">
@@ -503,7 +503,7 @@ export default function Export() {
       {/* Advanced Filters */}
       <div className="space-y-4">
         {/* Category Filter */}
-        <div className="rounded-lg border bg-card p-6 space-y-3">
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
           <div>
             <p className="text-sm font-medium">{modelName} Category (Optional)</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -518,7 +518,7 @@ export default function Export() {
                   checked={selectedCategories.has(category)}
                   onCheckedChange={() => toggleCategory(category)}
                 />
-                <Label htmlFor={`export-category-${category || 'none'}`} className="font-normal cursor-pointer">
+                <Label htmlFor={`export-category-${category || 'none'}`} className="font-normal cursor-pointer min-w-0 break-words">
                   {CATEGORY_LABELS[category]}
                 </Label>
               </div>
@@ -527,7 +527,7 @@ export default function Export() {
         </div>
 
         {/* Jawaban Filter */}
-        <div className="rounded-lg border bg-card p-6 space-y-3">
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
           <div>
             <p className="text-sm font-medium">Jawaban Value (Optional)</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -542,7 +542,7 @@ export default function Export() {
                   checked={selectedJawabans.has(jawaban)}
                   onCheckedChange={() => toggleJawaban(jawaban)}
                 />
-                <Label htmlFor={`export-jawaban-${jawaban}`} className="font-normal cursor-pointer">
+                <Label htmlFor={`export-jawaban-${jawaban}`} className="font-normal cursor-pointer min-w-0 break-words">
                   {JAWABAN_LABELS[jawaban]}
                 </Label>
               </div>
@@ -551,16 +551,16 @@ export default function Export() {
         </div>
 
         {/* Columns to Include */}
-        <div className="rounded-lg border bg-card p-6 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
+        <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <p className="text-sm font-medium">Columns to Include</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {selectedColumns.size} of {ALL_EXPORT_COLUMN_KEYS.length} selected
                 {exportType === 'department' ? ' — Market / Pemilik Toko only apply to department reports' : ''}
               </p>
             </div>
-            <div className="flex gap-2 shrink-0">
+            <div className="flex flex-wrap gap-2 shrink-0">
               <button
                 type="button"
                 onClick={selectVisibleColumns}
@@ -585,7 +585,7 @@ export default function Export() {
                   checked={selectedColumns.has(col.key)}
                   onCheckedChange={() => toggleColumn(col.key)}
                 />
-                <Label htmlFor={`export-column-${col.key}`} className="font-normal cursor-pointer">
+                <Label htmlFor={`export-column-${col.key}`} className="font-normal cursor-pointer min-w-0 break-words">
                   {col.label}
                 </Label>
               </div>
@@ -595,25 +595,25 @@ export default function Export() {
       </div>
 
       {/* Preview */}
-      <div className="rounded-lg border bg-card p-6 space-y-4">
+      <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-4">
         <div>
           <h3 className="font-semibold text-sm mb-3">Export Preview</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div className="p-3 rounded border bg-muted/50">
+            <div className="p-3 rounded border bg-muted/50 min-w-0">
               <p className="text-xs text-muted-foreground">Campaigns</p>
-              <p className="text-lg font-semibold">{exportCampaigns.length}</p>
+              <p className="text-lg font-semibold break-words">{exportCampaigns.length}</p>
             </div>
-            <div className="p-3 rounded border bg-muted/50">
+            <div className="p-3 rounded border bg-muted/50 min-w-0">
               <p className="text-xs text-muted-foreground">Month(s)</p>
-              <p className="text-lg font-semibold">{selectedMonth || 'All'}</p>
+              <p className="text-lg font-semibold break-words">{selectedMonth || 'All'}</p>
             </div>
-            <div className="p-3 rounded border bg-muted/50">
+            <div className="p-3 rounded border bg-muted/50 min-w-0">
               <p className="text-xs text-muted-foreground">Type(s)</p>
-              <p className="text-lg font-semibold">{selectedType || 'All'}</p>
+              <p className="text-lg font-semibold break-words">{selectedType || 'All'}</p>
             </div>
-            <div className="p-3 rounded border bg-muted/50">
+            <div className="p-3 rounded border bg-muted/50 min-w-0">
               <p className="text-xs text-muted-foreground">Format</p>
-              <p className="text-lg font-semibold capitalize">{exportType}</p>
+              <p className="text-lg font-semibold capitalize break-words">{exportType}</p>
             </div>
           </div>
         </div>
@@ -623,9 +623,9 @@ export default function Export() {
             <p className="text-xs text-muted-foreground mb-2">Campaigns to export:</p>
             <div className="space-y-1 max-h-40 overflow-y-auto">
               {exportCampaigns.map((c) => (
-                <div key={c.id} className="text-xs flex items-center justify-between p-2 bg-muted/30 rounded">
-                  <span className="font-medium">{c.name}</span>
-                  <span className="text-muted-foreground">
+                <div key={c.id} className="text-xs flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 p-2 bg-muted/30 rounded">
+                  <span className="font-medium break-words min-w-0">{c.name}</span>
+                  <span className="text-muted-foreground shrink-0">
                     {c.bulan} · {c.campaignType}
                   </span>
                 </div>
@@ -656,15 +656,15 @@ export default function Export() {
       </div>
 
       {/* Generated server files */}
-      <div className="rounded-lg border bg-card p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+      <div className="rounded-lg border bg-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
             <h3 className="font-semibold text-sm">Generated Report Files (Server)</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               CSV/XLSX yang dibuat otomatis oleh worker. Semua bisa diunduh dari browser ini.
             </p>
           </div>
-          <div className="flex gap-2 shrink-0">
+          <div className="flex flex-wrap gap-2 sm:shrink-0">
             <button
               type="button"
               onClick={handleRegenerateReports}
@@ -696,16 +696,16 @@ export default function Export() {
         ) : (
           <div className="rounded-md border divide-y max-h-72 overflow-y-auto">
             {outputFiles.map((f) => (
-              <div key={f.path} className="flex items-center gap-3 px-3 py-2 text-xs">
+              <div key={f.path} className="flex items-start gap-3 px-3 py-2 text-xs sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{f.path}</p>
-                  <p className="text-muted-foreground">
+                  <p className="font-medium break-all sm:truncate" title={f.path}>{f.path}</p>
+                  <p className="text-muted-foreground break-words">
                     {formatSize(f.size)} · {new Date(f.modifiedAt).toLocaleString()}
                   </p>
                 </div>
                 <a
                   href={`/api/export/output-files/download?path=${encodeURIComponent(f.path)}`}
-                  className="shrink-0 px-3 py-1 rounded-md border hover:bg-accent"
+                  className="shrink-0 whitespace-nowrap px-3 py-1 rounded-md border hover:bg-accent"
                 >
                   Download
                 </a>
@@ -718,7 +718,7 @@ export default function Export() {
       {/* Export Info */}
       <div className="rounded-lg border bg-muted/20 p-4 space-y-2 text-sm text-muted-foreground">
         <p className="font-medium text-foreground">Export Details:</p>
-        <ul className="list-disc list-inside space-y-1 text-xs">
+        <ul className="list-disc list-inside space-y-1 text-xs break-words">
           {exportType === 'campaign' ? (
             <>
               <li>Each campaign gets its own sheet in the Excel file</li>

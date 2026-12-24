@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiFetch } from '@/lib/utils'
+import TableScroll from '@/components/TableScroll'
 
 interface AgentCap {
   agentId: number
@@ -56,39 +57,39 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 break-words">
           {error}
         </div>
       )}
 
       {/* Stats cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-5">
         {[
           { label: 'Total Contacts', value: stats?.totalContacts?.toLocaleString() ?? '—' },
           { label: 'Active Campaigns', value: stats?.activeCampaigns ?? '—' },
           { label: 'Sent Today', value: stats?.sentToday?.toLocaleString() ?? '—' },
           { label: 'Reply Rate', value: stats ? `${stats.replyRateToday}%` : '—' },
           { label: 'Cap Remaining', value: stats?.dailyCapRemaining?.toLocaleString() ?? '—' },
-        ].map(({ label, value }) => (
-          <div key={label} className="rounded-lg border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-2xl font-bold">{String(value)}</p>
+        ].map(({ label, value }, i) => (
+          <div key={label} className={`min-w-0 rounded-lg border bg-card p-3 sm:p-4 ${i === 4 ? 'col-span-2 lg:col-span-1' : ''}`}>
+            <p className="text-xs text-muted-foreground break-words">{label}</p>
+            <p className="text-xl sm:text-2xl font-bold break-words">{String(value)}</p>
           </div>
         ))}
       </div>
 
       {/* Agent status overview */}
       <div className="rounded-lg border bg-card p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span
-              className={`h-2.5 w-2.5 rounded-full ${anyOnline ? 'bg-green-500' : 'bg-red-500'}`}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${anyOnline ? 'bg-green-500' : 'bg-red-500'}`}
             />
             <span className="text-sm font-medium">
               Agents: {anyOnline ? 'Online' : 'Offline'}
             </span>
           </div>
-          <Link to="/agents" className="text-xs text-primary underline-offset-2 hover:underline">
+          <Link to="/agents" className="shrink-0 text-xs text-primary underline-offset-2 hover:underline">
             Manage agents
           </Link>
         </div>
@@ -98,7 +99,7 @@ export default function Dashboard() {
               <Link
                 key={a.agentId}
                 to="/agents"
-                className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${
+                className={`inline-flex max-w-full items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${
                   a.status === 'ONLINE'
                     ? 'bg-green-100 text-green-700'
                     : a.status === 'QR'
@@ -113,7 +114,7 @@ export default function Dashboard() {
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                     a.status === 'ONLINE'
                       ? 'bg-green-500'
                       : a.status === 'QR'
@@ -125,7 +126,9 @@ export default function Dashboard() {
                             : 'bg-gray-400'
                   }`}
                 />
-                {a.name}: {a.status}
+                <span className="min-w-0 truncate">
+                  {a.name}: {a.status}
+                </span>
               </Link>
             ))}
           </div>
@@ -138,44 +141,46 @@ export default function Dashboard() {
           <div className="px-4 py-3 border-b">
             <h3 className="font-semibold text-sm">Daily Cap per Agent</h3>
           </div>
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-xs uppercase text-muted-foreground">
-              <tr>
-                {['Agent', 'Status', 'Sent Today', 'Cap', 'Remaining'].map((h) => (
-                  <th key={h} className="px-4 py-2 text-left font-medium">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {stats.agents.map((a) => (
-                <tr key={a.agentId}>
-                  <td className="px-4 py-2">{a.name}</td>
-                  <td className="px-4 py-2">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      a.status === 'ONLINE'
-                        ? 'bg-green-100 text-green-700'
-                        : a.status === 'QR'
-                          ? 'bg-yellow-100 text-yellow-700'
-                          : a.status === 'RESTRICTED'
-                            ? 'bg-orange-100 text-orange-700'
-                            : 'bg-gray-100 text-gray-600'
-                    }`}>
-                      {a.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">{a.sent}</td>
-                  <td className="px-4 py-2">{a.cap}</td>
-                  <td className="px-4 py-2 font-semibold">{a.remaining}</td>
+          <TableScroll>
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="bg-muted text-xs uppercase text-muted-foreground">
+                <tr>
+                  {['Agent', 'Status', 'Sent Today', 'Cap', 'Remaining'].map((h) => (
+                    <th key={h} className="px-4 py-2 text-left font-medium whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {stats.agents.map((a) => (
+                  <tr key={a.agentId}>
+                    <td className="px-4 py-2">{a.name}</td>
+                    <td className="px-4 py-2">
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                        a.status === 'ONLINE'
+                          ? 'bg-green-100 text-green-700'
+                          : a.status === 'QR'
+                            ? 'bg-yellow-100 text-yellow-700'
+                            : a.status === 'RESTRICTED'
+                              ? 'bg-orange-100 text-orange-700'
+                              : 'bg-gray-100 text-gray-600'
+                      }`}>
+                        {a.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">{a.sent}</td>
+                    <td className="px-4 py-2">{a.cap}</td>
+                    <td className="px-4 py-2 font-semibold">{a.remaining}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
 
       {/* Recent campaigns */}
       <div className="rounded-lg border bg-card">
-        <div className="flex items-center justify-between px-4 py-3 border-b">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b">
           <h3 className="font-semibold text-sm">Recent Campaigns</h3>
           <Link to="/campaigns" className="text-xs text-primary underline-offset-2 hover:underline">
             View all
@@ -194,10 +199,10 @@ export default function Dashboard() {
                   <Link
                     key={c.id}
                     to={`/campaigns/${c.id}`}
-                    className="flex items-center gap-4 px-4 py-3 hover:bg-accent transition-colors"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 hover:bg-accent transition-colors"
                   >
-                    <span className="flex-1 text-sm font-medium">{c.name}</span>
-                    <div className="w-24">
+                    <span className="basis-full sm:basis-auto sm:flex-1 min-w-0 break-words text-sm font-medium">{c.name}</span>
+                    <div className="w-24 shrink-0">
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                         <div
                           className="h-full bg-primary rounded-full transition-all"
@@ -206,11 +211,11 @@ export default function Dashboard() {
                       </div>
                       <span className="text-[10px] text-muted-foreground">{c.sentCount}/{c.totalCount}</span>
                     </div>
-                    <span className="text-xs text-muted-foreground w-16 text-right">
+                    <span className="text-xs text-muted-foreground w-16 shrink-0 text-right">
                       {replyRate}% reply
                     </span>
                     <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${
                         c.status === 'RUNNING'
                           ? 'bg-green-100 text-green-700'
                           : c.status === 'PAUSED'

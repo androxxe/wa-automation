@@ -252,9 +252,10 @@ export default function Agents() {
   const EditModal = editing && (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => setEditing(null)} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-lg mx-4 p-6 space-y-4">
-        <h3 className="font-semibold">Edit Agent — {editing.name}</h3>
-        <div className="grid grid-cols-2 gap-4">
+      <div className="relative flex max-h-[90dvh] w-full max-w-lg min-w-0 flex-col mx-4 rounded-lg border bg-background shadow-lg">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+        <h3 className="font-semibold break-words">Edit Agent — {editing.name}</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="edit-name" className="text-sm font-medium">Name</Label>
             <Input id="edit-name" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
@@ -263,7 +264,7 @@ export default function Agents() {
             <Label htmlFor="edit-phone" className="text-sm font-medium">Phone number</Label>
             <Input id="edit-phone" value={editForm.phoneNumber} onChange={(e) => setEditForm((f) => ({ ...f, phoneNumber: e.target.value }))} placeholder="+628xxxxxxxxx" />
           </div>
-          <div className="space-y-1.5 col-span-2">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="edit-dept" className="text-sm font-medium">Department</Label>
             <SelectField
               id="edit-dept"
@@ -282,7 +283,7 @@ export default function Agents() {
         </div>
         <div>
           <p className="text-xs font-medium text-muted-foreground mb-2">Break settings</p>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
               <Label htmlFor="edit-break-every" className="text-xs text-muted-foreground">Break every (msgs)</Label>
               <Input id="edit-break-every" type="number" min={1} value={editForm.breakEvery} onChange={(e) => setEditForm((f) => ({ ...f, breakEvery: e.target.value }))} />
@@ -299,7 +300,7 @@ export default function Agents() {
         </div>
         <div>
           <p className="text-xs font-medium text-muted-foreground mb-2">Typing speed (ms per keystroke)</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="edit-type-min" className="text-xs text-muted-foreground">Min delay (ms)</Label>
               <Input id="edit-type-min" type="number" min={1} value={editForm.typeDelayMin} onChange={(e) => setEditForm((f) => ({ ...f, typeDelayMin: e.target.value }))} />
@@ -311,15 +312,15 @@ export default function Agents() {
           </div>
         </div>
         <div className="space-y-1 pt-1">
-          <Label htmlFor="edit-warm-mode" className="flex items-center gap-3 cursor-pointer">
+          <Label htmlFor="edit-warm-mode" className="flex items-start gap-3 cursor-pointer">
             <Checkbox
               id="edit-warm-mode"
               checked={editForm.warmMode}
               disabled={editForm.validationOnly}
               onCheckedChange={(v) => setEditForm((f) => ({ ...f, warmMode: v === true }))}
-              className="disabled:opacity-40"
+              className="mt-0.5 disabled:opacity-40"
             />
-            <div>
+            <div className="min-w-0">
               <p className={`text-sm font-medium ${editForm.validationOnly ? 'text-muted-foreground' : ''}`}>Warm Mode</p>
               <p className="text-xs text-muted-foreground">
                 {editForm.validationOnly
@@ -330,15 +331,15 @@ export default function Agents() {
           </Label>
         </div>
         <div className="space-y-1 pt-1">
-          <Label htmlFor="edit-validation-only" className="flex items-center gap-3 cursor-pointer">
+          <Label htmlFor="edit-validation-only" className="flex items-start gap-3 cursor-pointer">
             <Checkbox
               id="edit-validation-only"
               checked={editForm.validationOnly}
               disabled={editForm.warmMode}
               onCheckedChange={(v) => setEditForm((f) => ({ ...f, validationOnly: v === true }))}
-              className="disabled:opacity-40"
+              className="mt-0.5 disabled:opacity-40"
             />
-            <div>
+            <div className="min-w-0">
               <p className={`text-sm font-medium ${editForm.warmMode ? 'text-muted-foreground' : ''}`}>Hanya untuk Validasi</p>
               <p className="text-xs text-muted-foreground">
                 {editForm.warmMode
@@ -348,7 +349,8 @@ export default function Agents() {
             </div>
           </Label>
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-background px-4 py-3 sm:px-6">
           <button type="button" onClick={() => setEditing(null)} className="border text-sm px-4 py-2 rounded-md">Cancel</button>
           <button
             type="button"
@@ -367,9 +369,9 @@ export default function Agents() {
   const QrModal = qrAgent && (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/60" onClick={() => setQrAgent(null)} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
-        <h3 className="font-semibold">Scan QR — {qrAgent.name}</h3>
-        <div className="mx-auto w-72 h-72 rounded-md border bg-white flex items-center justify-center overflow-hidden">
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md min-w-0 mx-4 max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4">
+        <h3 className="font-semibold break-words">Scan QR — {qrAgent.name}</h3>
+        <div className="mx-auto w-full max-w-[18rem] aspect-square rounded-md border bg-white flex items-center justify-center overflow-hidden">
           {qrData?.qr ? (
             <img src={`data:image/png;base64,${qrData.qr}`} alt="WhatsApp QR code" className="w-full h-full object-contain" />
           ) : (
@@ -381,7 +383,7 @@ export default function Agents() {
           <li>Settings → Linked Devices → Link a Device</li>
           <li>Scan the QR above</li>
         </ol>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end">
           <button type="button" onClick={() => setQrAgent(null)} className="border text-sm px-4 py-2 rounded-md">
             Close
           </button>
@@ -394,24 +396,24 @@ export default function Agents() {
     <div className="space-y-6">
       {EditModal}
       {QrModal}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight">Agents</h2>
           <p className="text-muted-foreground">Manage WhatsApp browser agents</p>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md"
+          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md shrink-0"
         >
           Add Agent
         </button>
       </div>
 
       {showAdd && (
-        <div className="rounded-lg border bg-card p-5 space-y-4">
+        <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-4">
           <h3 className="font-semibold">New Agent</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="agent-name" className="text-sm font-medium">Name</Label>
               <Input
@@ -454,7 +456,7 @@ export default function Agents() {
           {/* Break settings */}
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-2">Break settings</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="add-break-every" className="text-xs text-muted-foreground">Break every (messages)</Label>
                 <Input id="add-break-every" type="number" min={1} value={form.breakEvery} onChange={(e) => setForm((f) => ({ ...f, breakEvery: e.target.value }))} />
@@ -472,7 +474,7 @@ export default function Agents() {
           {/* Typing speed */}
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-2">Typing speed (ms per keystroke)</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="add-type-min" className="text-xs text-muted-foreground">Min delay (ms)</Label>
                 <Input id="add-type-min" type="number" min={1} value={form.typeDelayMin} onChange={(e) => setForm((f) => ({ ...f, typeDelayMin: e.target.value }))} />
@@ -483,7 +485,7 @@ export default function Agents() {
               </div>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleAdd}
@@ -506,9 +508,9 @@ export default function Agents() {
 
       <div className="grid gap-4">
         {agents.map((agent) => (
-          <div key={agent.id} className="rounded-lg border bg-card p-5">
-            <div className="flex items-start gap-4">
-              <div className="shrink-0 w-40 h-28 rounded-md overflow-hidden border bg-muted flex items-center justify-center">
+          <div key={agent.id} className="rounded-lg border bg-card p-4 sm:p-5">
+            <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+              <div className={`shrink-0 w-full ${agent.screenshot ? 'aspect-video' : 'h-24'} sm:aspect-auto sm:w-40 sm:h-28 rounded-md overflow-hidden border bg-muted flex items-center justify-center`}>
                 {agent.screenshot ? (
                   ['QR', 'STARTING'].includes(agent.status) ? (
                     <button
@@ -536,9 +538,9 @@ export default function Agents() {
               </div>
 
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${STATUS_COLORS[agent.status] ?? 'bg-gray-400'}`} />
-                  <span className="font-semibold">{agent.name}</span>
+                  <span className="font-semibold break-words">{agent.name}</span>
                   <span className="text-xs text-muted-foreground">#{agent.id}</span>
                   {agent.phoneNumber && (
                     <span className="text-xs font-mono bg-muted px-2 py-0.5 rounded-full">{agent.phoneNumber}</span>
@@ -583,7 +585,7 @@ export default function Agents() {
                   </div>
                 )}
                 <div className="text-xs text-muted-foreground space-y-0.5">
-                  <div>Profile: <span className="font-mono">{agent.profilePath}</span></div>
+                  <div>Profile: <span className="font-mono break-all">{agent.profilePath}</span></div>
                   <div>Department: {agent.departmentName ?? 'Shared pool'}</div>
                   <div>
                     Daily cap:{' '}
@@ -618,7 +620,7 @@ export default function Agents() {
                 )}
               </div>
 
-              <div className="shrink-0 flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {['QR', 'STARTING'].includes(agent.status) && (
                   <button
                     type="button"

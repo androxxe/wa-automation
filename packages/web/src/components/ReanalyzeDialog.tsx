@@ -140,6 +140,7 @@ export default function ReanalyzeDialog({
 
   const isRunning = status.running || starting
   const canStart = count !== null && count > 0 && !isRunning
+  const modeHint = mode === 'unclassified' ? 'claudeCategory kosong' : 'Stub dengan category "unclear"'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,12 +161,15 @@ export default function ReanalyzeDialog({
               value={mode}
               onValueChange={(v) => setMode(v as ReanalyzeMode)}
               disabled={isRunning}
+              contentClassName="max-w-[calc(100vw-2rem)]"
               options={[
-                { value: 'unclassified', label: 'Belum terklasifikasi (claudeCategory kosong)' },
-                { value: 'stubs', label: 'Auto-skipped stubs (unclear)' },
+                { value: 'unclassified', label: 'Belum terklasifikasi' },
+                { value: 'stubs', label: 'Auto-skipped stubs' },
               ]}
             />
             <p className="text-xs text-muted-foreground">
+              {modeHint}
+              {' · '}
               {count === null
                 ? 'Menghitung jumlah reply…'
                 : `${count} reply cocok untuk dianalisa ulang.`}
@@ -194,7 +198,7 @@ export default function ReanalyzeDialog({
                   </span>
                 )}
               </div>
-              <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 text-xs font-mono whitespace-pre-wrap">
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3 font-mono text-xs sm:max-h-64">
                 {status.logs.slice(-120).join('\n')}
               </pre>
             </div>

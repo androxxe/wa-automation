@@ -166,12 +166,12 @@ export default function Settings() {
         <p className="text-muted-foreground">Global configuration and campaign defaults</p>
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-4">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-4">
         <h3 className="font-semibold">Campaign Defaults</h3>
         <p className="text-xs text-muted-foreground">
           These values are pre-filled when creating a new campaign. Each campaign can override them.
         </p>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="default-target">Target replies per area</Label>
             <Input
@@ -199,7 +199,7 @@ export default function Settings() {
           <span className="font-semibold text-foreground">{sendPerArea}</span>
           {' '}= ceil({effectiveTarget} ÷ {Math.round(effectiveRate * 100)}%)
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => saveMutation.mutate()}
@@ -212,8 +212,8 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
-        <div className="flex items-center justify-between gap-4">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
+        <div className="flex items-start justify-between gap-4 sm:items-center">
           <div className="min-w-0">
             <h3 className="font-semibold">Reply Polling</h3>
             <p className="text-xs text-muted-foreground mt-1">
@@ -246,7 +246,7 @@ export default function Settings() {
           </div>
         )}
         {config && (
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <Label htmlFor="poll-concurrency" className="whitespace-nowrap">
               Concurrency
             </Label>
@@ -261,13 +261,13 @@ export default function Settings() {
                   body: JSON.stringify({ replyPollConcurrency: val }),
                 }).then(() => queryClient.invalidateQueries({ queryKey: ['config'] }))
               }}
-              className="w-[130px]"
+              className="w-full sm:w-[130px]"
               options={[1, 2, 3, 4, 5].map((n) => ({
                 value: String(n),
                 label: `${n} agent${n > 1 ? 's' : ''}`,
               }))}
             />
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground basis-full sm:basis-auto sm:flex-1 min-w-0">
               {config.replyPollConcurrency > 1
                 ? 'Multiple agents poll simultaneously — may steal window focus on macOS'
                 : 'Sequential — no focus steal'}
@@ -276,8 +276,8 @@ export default function Settings() {
         )}
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
-        <div className="flex items-center justify-between gap-4">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
+        <div className="flex items-start justify-between gap-4 sm:items-center">
           <div className="min-w-0">
             <h3 className="font-semibold">Send Messages</h3>
             <p className="text-xs text-muted-foreground mt-1">
@@ -310,7 +310,7 @@ export default function Settings() {
         )}
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
         <h3 className="font-semibold">Browser Agents</h3>
         <p className="text-sm text-muted-foreground">
           Manage WhatsApp browser agents (start/stop, view QR codes, view screenshots) from the Agents page.
@@ -320,7 +320,7 @@ export default function Settings() {
         </Link>
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
         <h3 className="font-semibold">Configuration (read-only)</h3>
         <p className="text-xs text-muted-foreground">
           Values from the active environment file. Restart the API server to apply changes.
@@ -336,9 +336,9 @@ export default function Settings() {
               ['Reply window',       `${config.campaignReplyWindowDays} days after campaign completes`],
               ['Phone check concurrency', `${config.phoneCheckConcurrency} parallel jobs`],
             ] as const).map(([k, v]) => (
-              <div key={k} className="flex justify-between border-b pb-2 last:border-0 last:pb-0">
-                <span className="text-muted-foreground">{k}</span>
-                <span className="font-mono text-xs">{v}</span>
+              <div key={k} className="flex flex-col gap-0.5 border-b pb-2 last:border-0 last:pb-0 sm:flex-row sm:justify-between sm:gap-4">
+                <span className="text-muted-foreground shrink-0">{k}</span>
+                <span className="font-mono text-xs break-words min-w-0 sm:text-right">{v}</span>
               </div>
             ))}
           </div>
@@ -347,14 +347,14 @@ export default function Settings() {
         )}
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
         <h3 className="font-semibold">Maintenance</h3>
         <p className="text-xs text-muted-foreground">
           Actions for recovering from issues. Use with care.
         </p>
         <div className="space-y-2">
-          <div className="flex items-start gap-4">
-            <div className="flex-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+            <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">Unexpire all messages</p>
               <p className="text-xs text-muted-foreground">
                 Moves all EXPIRED messages across every campaign back to SENT so they re-enter the reply polling pool.
@@ -373,7 +373,7 @@ export default function Settings() {
                 if (ok) unexpireAllMutation.mutate()
               }}
               disabled={unexpireAllMutation.isPending}
-              className="border text-sm px-4 py-2 rounded-md hover:bg-accent disabled:opacity-50 whitespace-nowrap"
+              className="border text-sm px-4 py-2 rounded-md hover:bg-accent disabled:opacity-50 whitespace-nowrap w-full sm:w-auto"
             >
               {unexpireAllMutation.isPending ? 'Unexpiring...' : 'Unexpire All'}
             </button>
@@ -381,7 +381,7 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="rounded-lg border bg-card p-5 space-y-3">
+      <div className="rounded-lg border bg-card p-4 sm:p-5 space-y-3">
         <h3 className="font-semibold">Manual Reply Poll</h3>
         <p className="text-xs text-muted-foreground">
           Enter phone numbers to manually trigger reply polling. Useful for catching replies that the automatic
@@ -393,9 +393,9 @@ export default function Settings() {
           onChange={(e) => setManualPhones(e.target.value)}
           placeholder={'08123456789\n08234567890\n+6281345678901'}
           rows={5}
-          className="font-mono resize-y"
+          className="w-full font-mono resize-y"
         />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={handleManualPoll}
@@ -419,7 +419,7 @@ export default function Settings() {
                 </p>
                   <ul className="mt-1 text-xs text-green-700 space-y-0.5">
                     {manualPollResult.queued.map((q) => (
-                      <li key={q.phone}>
+                      <li key={q.phone} className="break-words">
                         {q.phone} (agent #{q.agentId}){q.mode === 'fallback_latest' ? ' — fallback anchor' : ''}
                       </li>
                     ))}
@@ -433,7 +433,7 @@ export default function Settings() {
                 </p>
                 <ul className="mt-1 text-xs text-amber-700 space-y-0.5">
                   {manualPollResult.skipped.map((s) => (
-                    <li key={s.phone}>{s.phone} — {s.reason}</li>
+                    <li key={s.phone} className="break-words">{s.phone} — {s.reason}</li>
                   ))}
                 </ul>
               </div>

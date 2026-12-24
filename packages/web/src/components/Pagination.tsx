@@ -43,7 +43,7 @@ export default function Pagination({
       <span>
         {start}–{end} of {total} {itemLabel}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={() => onPageChange(Math.max(1, page - 1))}

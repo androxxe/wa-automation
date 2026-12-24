@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
 import ReplyConversationModal from '@/components/ReplyConversationModal'
+import TableScroll from '@/components/TableScroll'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -18,10 +19,10 @@ function FailReasonModal({ reason, onClose }: { reason: string; onClose: () => v
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
         <h3 className="font-semibold text-sm">Pesan gagal dikirim</h3>
         <p className="text-sm text-muted-foreground break-words">{reason}</p>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground">
             Tutup
           </button>
@@ -59,7 +60,7 @@ function ScreenshotModal({ path, onClose }: { path: string; onClose: () => void 
         <img
           src={`/api/replies/screenshot?p=${encodeURIComponent(path)}`}
           alt="reply screenshot"
-          className="w-full rounded-lg shadow-2xl"
+          className="w-full max-h-[80dvh] object-contain rounded-lg shadow-2xl"
         />
       </div>
     </div>
@@ -82,11 +83,11 @@ function MarkInvalidModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
         <h3 className="font-semibold text-sm">Mark reply as invalid?</h3>
-        <p className="text-sm text-muted-foreground break-words">Reply: <span className="font-mono text-xs">{replyBody.slice(0, 60)}{replyBody.length > 60 ? '…' : ''}</span></p>
+        <p className="text-sm text-muted-foreground break-words">Reply: <span className="font-mono text-xs break-all">{replyBody.slice(0, 60)}{replyBody.length > 60 ? '…' : ''}</span></p>
         <p className="text-xs text-muted-foreground">This will set the category to "Invalid" while keeping the answer.</p>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} disabled={loading} className="px-4 py-2 text-sm rounded-md border hover:bg-accent disabled:opacity-50">
             Cancel
           </button>
@@ -202,11 +203,11 @@ function EnqueueModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-2xl mx-4 flex flex-col max-h-[90vh]">
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-2xl mx-4 flex flex-col max-h-[90dvh]">
         {/* Header + tabs */}
-        <div className="px-6 pt-5 pb-0 border-b">
+        <div className="px-4 sm:px-6 pt-5 pb-0 border-b">
           <h3 className="font-semibold mb-3">Start Campaign</h3>
-          <div className="flex gap-1">
+          <div className="flex gap-1 overflow-x-auto">
             {(['preview', 'contacts'] as const).map((t) => (
               <button
                 key={t}
@@ -225,13 +226,13 @@ function EnqueueModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-auto p-6 space-y-4">
+        <div className="flex-1 overflow-auto p-4 sm:p-6 space-y-4">
 
           {/* ── Preview tab ── */}
           {tab === 'preview' && (
             <>
-              <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-sm">
+              <TableScroll className="rounded-lg border">
+                <table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-muted text-xs uppercase text-muted-foreground">
                     <tr>
                       {['Area', 'Total', 'Wrong Type', 'Not Validated', 'Ready', 'Will Send', 'Target'].map((h) => (
@@ -259,7 +260,7 @@ function EnqueueModal({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               {preview.some((r) => r.notValidated > 0) && (
                 <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded px-3 py-2">
                   Some contacts haven't been WA-validated yet. Go to <strong>Contacts → Validasi WA</strong> first.
@@ -276,7 +277,7 @@ function EnqueueModal({
               {pickerData && (
                 <>
                   {/* Search + counter */}
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     <Input
                       type="text"
                       placeholder="Search store name or phone…"
@@ -317,15 +318,15 @@ function EnqueueModal({
                           {area.contacts.map((c) => (
                             <div
                               key={c.id}
-                              className={`flex items-center gap-3 px-6 py-2 text-sm ${c.alreadyReplied ? 'opacity-50' : 'hover:bg-accent/50'}`}
+                              className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-6 py-2 text-sm ${c.alreadyReplied ? 'opacity-50' : 'hover:bg-accent/50'}`}
                             >
                               <Checkbox
                                 checked={!c.alreadyReplied && selected.has(c.id)}
                                 disabled={c.alreadyReplied}
                                 onCheckedChange={() => toggleContact(c.id)}
                               />
-                              <span className="flex-1">{c.storeName}</span>
-                              <span className="text-xs text-muted-foreground font-mono">{c.phoneNorm}</span>
+                              <span className="flex-1 min-w-0 break-words">{c.storeName}</span>
+                              <span className="text-xs text-muted-foreground font-mono break-all">{c.phoneNorm}</span>
                               {c.alreadyReplied && (
                                 <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full">Replied</span>
                               )}
@@ -350,7 +351,7 @@ function EnqueueModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t flex justify-end gap-2">
+        <div className="px-4 sm:px-6 py-4 border-t flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className="border text-sm px-4 py-2 rounded-md">Cancel</button>
           <button
             type="button"
@@ -397,15 +398,15 @@ function CompleteCampaignModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-5">
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-5">
         {step === 'confirm' && (
           <>
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <h3 className="font-semibold text-base">Mark Campaign as Completed?</h3>
-                <p className="text-xs text-muted-foreground mt-1">Campaign: <span className="font-medium">{campaignName}</span></p>
+                <p className="text-xs text-muted-foreground mt-1 break-words">Campaign: <span className="font-medium break-all">{campaignName}</span></p>
               </div>
-              <button type="button" onClick={onClose} className="text-muted-foreground text-sm">×</button>
+              <button type="button" onClick={onClose} className="text-muted-foreground text-sm shrink-0">×</button>
             </div>
 
             <div className="bg-yellow-50 border border-yellow-200 rounded px-3 py-2 space-y-2">
@@ -415,7 +416,7 @@ function CompleteCampaignModal({
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button type="button" onClick={onClose} className="border text-sm px-4 py-2 rounded-md">Cancel</button>
               <button
                 type="button"
@@ -430,9 +431,9 @@ function CompleteCampaignModal({
 
         {step === 'verify' && (
           <>
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <h3 className="font-semibold text-base">Type campaign name to confirm</h3>
-              <button type="button" onClick={onClose} className="text-muted-foreground text-sm">×</button>
+              <button type="button" onClick={onClose} className="text-muted-foreground text-sm shrink-0">×</button>
             </div>
 
             <div className="space-y-3">
@@ -455,12 +456,12 @@ function CompleteCampaignModal({
                   )}
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground text-center">
+              <p className="text-xs text-muted-foreground text-center break-all">
                 Expected: <span className="font-mono font-medium">{campaignName}</span>
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => { setStep('confirm'); setNameInput('') }}
@@ -560,17 +561,17 @@ function ManualSendModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-lg mx-4 p-6 space-y-5">
-        <div className="flex items-start justify-between">
-          <div>
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-lg mx-4 p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
             <h3 className="font-semibold text-base">Manual send</h3>
             <p className="text-xs text-muted-foreground">Bypasses campaign queue; sends immediately via an online agent.</p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground text-sm">×</button>
+          <button type="button" onClick={onClose} className="text-muted-foreground text-sm shrink-0">×</button>
         </div>
 
         {error && (
-          <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">{error}</div>
+          <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2 break-words">{error}</div>
         )}
 
         <div className="space-y-3">
@@ -601,7 +602,7 @@ function ManualSendModal({
               rows={6}
               maxLength={2048}
             />
-            <div className="flex justify-between text-xs text-muted-foreground">
+            <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
               <span>{messageId ? 'Prefilled from message; editable.' : 'Prefilled from campaign template; editable.'}</span>
               <span>{body.length}/2048</span>
             </div>
@@ -630,7 +631,7 @@ function ManualSendModal({
           <p className="text-xs text-muted-foreground">Manual send respects working hours; offline/validation agents are disabled.</p>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="border text-sm px-4 py-2 rounded-md">Cancel</button>
           <button
             type="button"
@@ -739,7 +740,7 @@ const MSG_STATUS_COLORS: Record<string, string> = {
 function MetadataCell({ metadata }: { metadata: MessageMetadata | null }) {
   if (!metadata) return <span className="text-muted-foreground/40 text-xs">—</span>
   return (
-    <pre className="text-[10px] font-mono whitespace-pre-wrap break-all w-96 max-h-48 overflow-auto bg-muted/30 rounded p-2">
+    <pre className="text-[10px] font-mono whitespace-pre-wrap break-all w-64 sm:w-96 max-w-full max-h-48 overflow-auto bg-muted/30 rounded p-2">
       {JSON.stringify(metadata, null, 2)}
     </pre>
   )
@@ -850,9 +851,13 @@ export default function CampaignDetail() {
       ),
     onSuccess: (result) => {
       const summary = result.areas.filter((a) => a.enqueued > 0).map((a) => `${a.areaName}: +${a.enqueued}`).join(', ')
+      const skipped = result.areas
+        .filter((a) => a.enqueued === 0 && a.skipped)
+        .map((a) => `${a.areaName}: ${a.skipped}`)
+        .join(' · ')
       toast(summary
-        ? { title: 'Top-up queued', description: summary, variant: 'success' }
-        : { title: 'No fresh contacts available to top up' })
+        ? { title: 'Top-up queued', description: skipped ? `${summary} · Skipped: ${skipped}` : summary, variant: 'success' }
+        : { title: 'No contacts topped up', description: skipped || 'No fresh contacts available to top up' })
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
       queryClient.invalidateQueries({ queryKey: ['campaign-messages', id] })
@@ -1007,22 +1012,22 @@ export default function CampaignDetail() {
         )
       })()}
 
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">{campaign.name}</h2>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-bold tracking-tight break-words">{campaign.name}</h2>
             <p className="text-muted-foreground">
               {campaign.bulan} — <span className="font-medium">{campaign.campaignType}</span>
             </p>
           </div>
-          <span className={`text-sm px-3 py-1 rounded-full font-medium ${STATUS_COLORS[campaign.status]}`}>
+          <span className={`text-sm px-3 py-1 rounded-full font-medium shrink-0 ${STATUS_COLORS[campaign.status]}`}>
             {campaign.status}
           </span>
         </div>
 
         {/* Stats */}
-        <div className="grid gap-4 md:grid-cols-8">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 md:grid-cols-8">
           {[
             { label: 'Total',     value: campaign.totalCount,     color: 'text-foreground' },
             { label: 'Sent',      value: campaign.sentCount,      color: 'text-blue-600' },
@@ -1033,8 +1038,8 @@ export default function CampaignDetail() {
             { label: 'Expired',   value: campaign.expiredCount,   color: 'text-orange-600' },
             { label: 'Replies',   value: campaign.replyCount,     color: 'text-purple-600' },
           ].map(({ label, value, color }) => (
-            <div key={label} className="rounded-lg border bg-card p-4 text-center">
-              <p className={`text-2xl font-bold ${color}`}>{value}</p>
+            <div key={label} className="min-w-0 rounded-lg border bg-card p-3 text-center sm:p-4">
+              <p className={`text-xl sm:text-2xl font-bold ${color}`}>{value}</p>
               <p className="text-xs text-muted-foreground">{label}</p>
             </div>
           ))}
@@ -1053,7 +1058,7 @@ export default function CampaignDetail() {
         )}
 
         {/* Controls */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setManualCtx({ body: campaign.template })}
@@ -1123,7 +1128,7 @@ export default function CampaignDetail() {
         {/* Per-area progress */}
         {campaign.areas.length > 0 && (
           <div className="rounded-lg border overflow-hidden">
-            <div className="px-4 py-3 border-b bg-muted/30 flex items-center justify-between">
+            <div className="px-4 py-3 border-b bg-muted/30 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-sm">Per-area progress</h3>
               {['RUNNING', 'PAUSED'].includes(campaign.status) && (
                 <button
@@ -1136,11 +1141,12 @@ export default function CampaignDetail() {
                  </button>
               )}
             </div>
-            <table className="w-full text-sm">
+            <TableScroll>
+            <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted text-xs uppercase text-muted-foreground">
                 <tr>
                   {['Area', 'Department', 'Sent', 'Replies', 'Target', 'Status', ''].map((h) => (
-                    <th key={h} className="px-4 py-2 text-left font-medium">{h}</th>
+                    <th key={h} className="px-4 py-2 text-left font-medium whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1202,20 +1208,22 @@ export default function CampaignDetail() {
                 })}
               </tbody>
             </table>
+            </TableScroll>
           </div>
         )}
 
         {/* Message table */}
         <div className="rounded-lg border overflow-hidden">
-          <div className="px-4 py-3 border-b flex items-center justify-between">
+          <div className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-sm">Messages</h3>
             <span className="text-xs text-muted-foreground">{total} total</span>
           </div>
-          <table className="w-full text-sm">
+          <TableScroll>
+          <table className="w-full min-w-[1080px] text-sm">
             <thead className="bg-muted text-xs uppercase text-muted-foreground">
               <tr>
                 {['Store', 'Phone', 'Agent', 'Status', 'Sent At', 'Reply'].map((h) => (
-                  <th key={h} className="px-4 py-2.5 text-left font-medium">{h}</th>
+                  <th key={h} className="px-4 py-2.5 text-left font-medium whitespace-nowrap">{h}</th>
                 ))}
                 <th className="px-4 py-2.5 text-left font-medium w-32">Metadata</th>
               </tr>
@@ -1228,7 +1236,7 @@ export default function CampaignDetail() {
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{m.agent?.name ?? '—'}</td>
                    <td className="px-4 py-2.5">
                     {m.status === 'FAILED' ? (
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
                           onClick={() => setFailModal(m.failReason)}
@@ -1275,7 +1283,7 @@ export default function CampaignDetail() {
                         </button>
                       </div>
                     ) : m.status === 'EXPIRED' ? (
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-orange-100 text-orange-600">EXPIRED</span>
                         <button
                           type="button"
@@ -1304,7 +1312,7 @@ export default function CampaignDetail() {
                         </button>
                       </div>
                     ) : m.status === 'QUEUED' ? (
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-700">QUEUED</span>
                         <button
                           type="button"
@@ -1335,7 +1343,7 @@ export default function CampaignDetail() {
                   </td>
                    <td className="px-4 py-2.5 text-xs max-w-xs">
                     {m.reply ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <div className="flex-1 truncate">
                           <span title={m.reply.body}>
                             <span className={`text-muted-foreground mr-1 ${m.reply.claudeCategory === 'invalid' ? 'bg-red-100 text-red-700 px-1.5 py-0.5 rounded' : ''}`}>
@@ -1400,8 +1408,9 @@ export default function CampaignDetail() {
               ))}
             </tbody>
           </table>
+          </TableScroll>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t text-sm">
               <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="px-3 py-1 rounded border disabled:opacity-40">Previous</button>
               <span className="text-muted-foreground">Page {page} of {totalPages}</span>
               <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="px-3 py-1 rounded border disabled:opacity-40">Next</button>

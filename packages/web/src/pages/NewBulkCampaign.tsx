@@ -275,7 +275,7 @@ export default function NewBulkCampaign() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="w-full max-w-2xl min-w-0 space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">New Campaign</h2>
         <p className="text-muted-foreground">
@@ -285,12 +285,12 @@ export default function NewBulkCampaign() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive break-words">
             {error}
           </div>
         )}
         {warnings.length > 0 && (
-          <div className="rounded-md border border-yellow-500/50 bg-yellow-500/10 px-4 py-3 text-sm">
+          <div className="rounded-md border border-yellow-500/50 bg-yellow-500/10 px-4 py-3 text-sm break-words">
             {warnings.map((w) => (
               <div key={w}>{w}</div>
             ))}
@@ -298,7 +298,7 @@ export default function NewBulkCampaign() {
         )}
 
         {/* Bulan + tahun (shared for all) */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="bulk-month">
               Bulan — shared for all campaigns
@@ -332,7 +332,7 @@ export default function NewBulkCampaign() {
           <RadioGroup
             value={campaignType}
             onValueChange={(v) => { if (v !== campaignType) handleTypeChange(v as CampaignType) }}
-            className="flex gap-3"
+            className="flex flex-wrap gap-3"
           >
             {CONTACT_TYPE_OPTIONS.map((t) => (
               <div key={t} className="flex items-center gap-2">
@@ -350,8 +350,8 @@ export default function NewBulkCampaign() {
 
         {/* Templates (shared) */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium min-w-0">
               Message templates — shared for all ({templates.length})
             </span>
             <button
@@ -366,11 +366,11 @@ export default function NewBulkCampaign() {
           </div>
           {templates.map((t, i) => (
             <div key={t.id} className="space-y-1.5 rounded-md border p-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">
                   Variant {i + 1}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => rerollVariant(t.id)}
@@ -408,7 +408,7 @@ export default function NewBulkCampaign() {
 
         {/* Target areas */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">Target areas ({campaignType})</p>
             {selectedAreas.size > 0 && (
               <span className="text-xs text-primary font-medium">
@@ -438,33 +438,33 @@ export default function NewBulkCampaign() {
                       <button
                         type="button"
                         onClick={() => toggleExpand(dept.id)}
-                        className="flex-1 flex items-center gap-2 text-left"
+                        className="flex-1 min-w-0 flex items-center gap-2 text-left"
                       >
-                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider break-words">
                           {dept.name}
                         </span>
-                        <span className="text-xs text-muted-foreground ml-auto">
+                        <span className="text-xs text-muted-foreground ml-auto shrink-0">
                           {dept.areas.filter((a) => selectedAreas.has(a.id)).length}
                           /{dept.areas.length}
                         </span>
-                        <span className="text-xs">{expanded ? "▲" : "▼"}</span>
+                        <span className="text-xs shrink-0">{expanded ? "▲" : "▼"}</span>
                       </button>
                     </div>
                     {expanded &&
                       dept.areas.map((area) => (
                         <div
                           key={area.id}
-                          className="flex items-center gap-3 pl-8 pr-4 py-2 hover:bg-accent transition-colors"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 sm:pl-8 pr-3 sm:pr-4 py-2 hover:bg-accent transition-colors"
                         >
                           <Checkbox
                             id={`bulk-area-${area.id}`}
                             checked={selectedAreas.has(area.id)}
                             onCheckedChange={() => toggleArea(area.id)}
                           />
-                          <Label htmlFor={`bulk-area-${area.id}`} className="text-sm font-normal cursor-pointer">
+                          <Label htmlFor={`bulk-area-${area.id}`} className="text-sm font-normal cursor-pointer flex-1 min-w-0 break-words">
                             {area.name}
                           </Label>
-                          <span className="text-xs text-muted-foreground ml-auto">
+                          <span className="text-xs text-muted-foreground ml-auto shrink-0">
                             {area._count?.contacts ?? 0} total ·{" "}
                             {area.validContacts ?? 0} valid
                           </span>
@@ -486,8 +486,8 @@ export default function NewBulkCampaign() {
             <div className="rounded-lg border divide-y max-h-60 overflow-y-auto">
               {preview.map((r) => (
                 <div key={r.areaId} className="px-3 py-2">
-                  <div className="text-sm font-medium">{r.name}</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm font-medium break-words">{r.name}</div>
+                  <div className="text-xs text-muted-foreground break-words">
                     {r.dept} · {r.total} total · {r.valid} valid contacts
                   </div>
                 </div>
@@ -502,7 +502,7 @@ export default function NewBulkCampaign() {
         {/* Send configuration (shared) */}
         <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
           <p className="text-sm font-semibold">Send Configuration — shared for all</p>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label
                 htmlFor="bulk-target-replies"
@@ -539,7 +539,7 @@ export default function NewBulkCampaign() {
               />
             </div>
           </div>
-          <div className="text-sm text-muted-foreground bg-background rounded border px-3 py-2">
+          <div className="text-sm text-muted-foreground bg-background rounded border px-3 py-2 break-words">
             Messages to send per area:{" "}
             <span className="font-semibold text-foreground">{sendPerArea}</span>{" "}
             = ceil({effectiveTarget} ÷ {Math.round(effectiveRate * 100)}%)
@@ -582,11 +582,11 @@ export default function NewBulkCampaign() {
           </div>
         </div>
 
-        <div className="flex gap-3 pt-2">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:flex-wrap">
           <button
             type="submit"
             disabled={bulkMutation.isPending}
-            className="bg-primary text-primary-foreground text-sm px-5 py-2 rounded-md disabled:opacity-50"
+            className="w-full bg-primary text-primary-foreground text-sm px-5 py-2 rounded-md disabled:opacity-50 sm:w-auto"
           >
             {bulkMutation.isPending
               ? "Creating…"
@@ -597,7 +597,7 @@ export default function NewBulkCampaign() {
           <button
             type="button"
             onClick={() => navigate("/campaigns")}
-            className="text-sm px-5 py-2 rounded-md border"
+            className="w-full text-sm px-5 py-2 rounded-md border sm:w-auto"
           >
             Cancel
           </button>

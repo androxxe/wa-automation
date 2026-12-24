@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, apiFetchEnvelope } from '@/lib/utils'
 import Pagination from '@/components/Pagination'
+import TableScroll from '@/components/TableScroll'
 import { TYPE_BADGE } from '@/lib/typeBadges'
 import { SelectField } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
@@ -119,10 +120,10 @@ export default function Campaigns() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight">Campaigns</h2>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground break-words">
             {total} total{[statusFilter, bulanFilter, typeFilter].filter(Boolean).length > 0
               ? ` (${[statusFilter, bulanFilter, typeFilter].filter(Boolean).join(' · ')})`
               : ''}
@@ -130,33 +131,35 @@ export default function Campaigns() {
         </div>
         <Link
           to="/campaigns/new-bulk"
-          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md"
+          className="inline-flex w-full items-center justify-center bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md sm:w-auto shrink-0"
         >
           New Campaign
         </Link>
       </div>
 
-      <div className="flex items-center gap-3">
-        <Label htmlFor="campaign-status-filter" className="text-sm font-normal text-muted-foreground">Status</Label>
-        <SelectField
-          id="campaign-status-filter"
-          value={statusFilter}
-          onValueChange={(v) => updateFilter(setStatusFilter)(v as '' | CampaignStatus)}
-          className="w-[140px]"
-          options={[
-            { value: '', label: 'All' },
-            { value: 'DRAFT', label: 'DRAFT' },
-            { value: 'RUNNING', label: 'RUNNING' },
-            { value: 'PAUSED', label: 'PAUSED' },
-            { value: 'COMPLETED', label: 'COMPLETED' },
-            { value: 'CANCELLED', label: 'CANCELLED' },
-          ]}
-        />
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-1.5 w-full sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+          <Label htmlFor="campaign-status-filter" className="text-sm font-normal text-muted-foreground shrink-0">Status</Label>
+          <SelectField
+            id="campaign-status-filter"
+            value={statusFilter}
+            onValueChange={(v) => updateFilter(setStatusFilter)(v as '' | CampaignStatus)}
+            className="w-full sm:w-[140px]"
+            options={[
+              { value: '', label: 'All' },
+              { value: 'DRAFT', label: 'DRAFT' },
+              { value: 'RUNNING', label: 'RUNNING' },
+              { value: 'PAUSED', label: 'PAUSED' },
+              { value: 'COMPLETED', label: 'COMPLETED' },
+              { value: 'CANCELLED', label: 'CANCELLED' },
+            ]}
+          />
+        </div>
         <SelectField
           id="campaign-type-filter"
           value={typeFilter}
           onValueChange={(v) => updateFilter(setTypeFilter)(v)}
-          className="w-[140px]"
+          className="w-full sm:w-[140px]"
           options={[
             { value: '', label: 'All Types' },
             ...uniqueTypes.map((t) => ({ value: t, label: t })),
@@ -166,7 +169,7 @@ export default function Campaigns() {
           id="campaign-month-filter"
           value={bulanFilter}
           onValueChange={(v) => updateFilter(setBulanFilter)(v)}
-          className="w-[150px]"
+          className="w-full sm:w-[150px]"
           options={[
             { value: '', label: 'All Months' },
             ...uniqueMonths.map((b) => ({ value: b, label: b })),
@@ -176,14 +179,14 @@ export default function Campaigns() {
           <button
             type="button"
             onClick={() => { setStatusFilter(''); setTypeFilter(''); setBulanFilter(''); setPage(1) }}
-            className="text-xs text-muted-foreground hover:text-foreground underline"
+            className="text-xs text-muted-foreground hover:text-foreground underline self-start sm:self-auto"
           >
             Clear filters
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-7">
         {[
           ['Shown', String(stats.total), 'text-foreground'],
           ['Running', String(stats.running), 'text-green-700'],
@@ -192,20 +195,20 @@ export default function Campaigns() {
           ['Failed', String(stats.failed), 'text-red-700'],
           ['Replies', String(stats.replies), 'text-emerald-700'],
           ['Qualify', String(stats.qualify), 'text-indigo-700'],
-        ].map(([label, value, color]) => (
-          <div key={label} className="rounded-lg border bg-card px-4 py-3">
-            <p className={`text-2xl font-bold ${color}`}>{value}</p>
+        ].map(([label, value, color], i) => (
+          <div key={label} className={`min-w-0 rounded-lg border bg-card px-3 py-2.5 sm:px-4 sm:py-3 ${i === 6 ? 'col-span-2 md:col-span-1' : ''}`}>
+            <p className={`text-xl sm:text-2xl font-bold ${color}`}>{value}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
           </div>
         ))}
       </div>
 
-      <div className="rounded-lg border overflow-hidden">
-        <table className="w-full text-sm">
+      <TableScroll className="rounded-lg border">
+        <table className="w-full min-w-[1150px] whitespace-nowrap text-sm">
           <thead className="bg-muted text-muted-foreground text-xs uppercase tracking-wider">
             <tr>
               {['Name', 'Type', 'Month', 'Status', 'Progress', 'Replies', 'Queue / Failed', 'Already Replied', 'Verified Left', 'Created', 'Actions'].map((h) => (
-                <th key={h} className="px-4 py-2.5 text-left font-medium">{h}</th>
+                <th key={h} className="px-4 py-2.5 text-left font-medium whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
@@ -320,7 +323,7 @@ export default function Campaigns() {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
       <Pagination
         page={page}

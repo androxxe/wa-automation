@@ -40,7 +40,7 @@ export default function WaValidationBanner() {
   const { active, waiting } = status
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-sm">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-xs sm:text-sm">
       {/* Spinner */}
       <svg
         className="animate-spin h-4 w-4 shrink-0 text-blue-500"
@@ -58,9 +58,9 @@ export default function WaValidationBanner() {
       </svg>
 
       <span className="font-medium">Validasi WA sedang berjalan</span>
-      <span className="text-blue-600">—</span>
+      <span className="hidden text-blue-600 sm:inline">—</span>
 
-      <span>
+      <span className="min-w-0">
         <span className="font-semibold">{active}</span> sedang dicek,{' '}
         <span className="font-semibold">{waiting}</span> antrian tersisa
       </span>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/utils'
+import TableScroll from '@/components/TableScroll'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -116,8 +117,8 @@ function SessionDetail({ sessionId, agentMap }: { sessionId: string; agentMap: M
   if (!data) return null
 
   return (
-    <div className="mt-3 border rounded-md overflow-hidden">
-      <table className="w-full text-xs">
+    <TableScroll className="mt-3 border rounded-md">
+      <table className="w-full min-w-[640px] text-xs">
         <thead>
           <tr className="bg-muted/50 text-muted-foreground">
             <th className="px-3 py-2 text-left font-medium">#</th>
@@ -159,7 +160,7 @@ function SessionDetail({ sessionId, agentMap }: { sessionId: string; agentMap: M
           )}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 
@@ -207,8 +208,8 @@ function CreateModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md mx-4 p-6 space-y-4">
-        <h3 className="font-semibold">New Warm Session</h3>
+      <div className="relative bg-background rounded-lg shadow-lg border w-full max-w-md min-w-0 mx-4 max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4">
+        <h3 className="font-semibold break-words">New Warm Session</h3>
 
         <div className="space-y-1.5">
           <Label htmlFor="session-name">Session Name</Label>
@@ -229,17 +230,17 @@ function CreateModal({
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {warmAgents.map((a) => (
-                <div key={a.id} className="flex items-center gap-2 text-sm">
+                <div key={a.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                   <Checkbox
                     id={`warm-agent-${a.id}`}
                     checked={selectedIds.includes(a.id)}
                     onCheckedChange={() => toggleAgent(a.id)}
                     disabled={!selectedIds.includes(a.id) && selectedIds.length >= 4}
                   />
-                  <Label htmlFor={`warm-agent-${a.id}`} className="font-normal cursor-pointer">
+                  <Label htmlFor={`warm-agent-${a.id}`} className="font-normal cursor-pointer min-w-0 break-words">
                     {a.name}
                   </Label>
-                  <span className="text-xs text-muted-foreground font-mono">{a.phoneNumber}</span>
+                  <span className="text-xs text-muted-foreground font-mono break-all">{a.phoneNumber}</span>
                 </div>
               ))}
             </div>
@@ -266,7 +267,7 @@ function CreateModal({
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="border text-sm px-4 py-2 rounded-md">
             Cancel
           </button>
@@ -331,15 +332,15 @@ export default function Warmer() {
         />
       )}
 
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight">Warmer</h2>
           <p className="text-muted-foreground">Simulate organic WhatsApp activity to warm up new numbers</p>
         </div>
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md"
+          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md shrink-0"
         >
           New Session
         </button>
@@ -360,9 +361,9 @@ export default function Warmer() {
             {/* Session header row */}
             <div className="flex items-center gap-4 flex-wrap">
               {/* Name + status */}
-              <div className="flex-1 min-w-0">
+              <div className="w-full min-w-0 sm:flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-semibold truncate">{session.name}</span>
+                  <span className="font-semibold break-words">{session.name}</span>
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[session.status]}`}>
                     {session.status}
                   </span>
@@ -387,12 +388,12 @@ export default function Warmer() {
               </div>
 
               {/* Progress bar */}
-              <div className="w-48 shrink-0">
+              <div className="w-full sm:w-48 sm:shrink-0">
                 <Progress done={session.doneExchanges} total={session.totalExchanges} />
               </div>
 
               {/* Action buttons */}
-              <div className="flex gap-1.5 shrink-0 flex-wrap">
+              <div className="flex flex-wrap gap-1.5 w-full sm:w-auto sm:shrink-0">
                 {session.status === 'IDLE' && (
                   <button
                     type="button"

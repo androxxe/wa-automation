@@ -123,9 +123,9 @@ export default function NewReply() {
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Success */}
         {success && (
-          <div className="rounded-md bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-700 flex items-center justify-between">
-            <span>{success}</span>
-            <button type="button" onClick={() => setSuccess(null)} className="text-green-500 hover:text-green-700 text-lg leading-none">&times;</button>
+          <div className="rounded-md bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-700 flex items-center justify-between gap-2">
+            <span className="min-w-0 break-words">{success}</span>
+            <button type="button" onClick={() => setSuccess(null)} className="text-green-500 hover:text-green-700 text-lg leading-none shrink-0">&times;</button>
           </div>
         )}
 
@@ -149,14 +149,14 @@ export default function NewReply() {
               onChange={(e) => { setPhone(e.target.value); setLookupResult(null); setLookupError(null); setSuccess(null) }}
               onBlur={() => lookupPhone(phone)}
               placeholder="+6289673681925"
-              className="flex-1 font-mono"
+              className="flex-1 min-w-0 font-mono"
               required
             />
             <button
               type="button"
               onClick={() => lookupPhone(phone)}
               disabled={lookupPending}
-              className="text-sm px-3 py-2 rounded-md border hover:bg-accent disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap text-sm px-3 py-2 rounded-md border hover:bg-accent disabled:opacity-50"
             >
               {lookupPending ? '…' : 'Lookup'}
             </button>
@@ -165,7 +165,7 @@ export default function NewReply() {
             <p className="text-xs text-destructive">{lookupError}</p>
           )}
           {selectedPhone && !lookupPending && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground break-words">
               Campaign: {selectedPhone.campaignName} · Area:{' '}
               {selectedPhone.areaName} · Sent:{' '}
               {selectedPhone.sentAt
@@ -205,7 +205,7 @@ export default function NewReply() {
 
         {/* Jawaban + Category row */}
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <Label htmlFor="reply-jawaban">
               Jawaban <span className="text-destructive">*</span>
             </Label>
@@ -216,7 +216,7 @@ export default function NewReply() {
               options={JAWABAN_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <Label htmlFor="reply-category">
               Category <span className="text-destructive">*</span>
             </Label>
@@ -240,17 +240,17 @@ export default function NewReply() {
           <p className="text-xs text-muted-foreground">
             Screenshot WhatsApp dari HP yang menunjukkan balasan
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
             <Input
               ref={fileRef}
               id="reply-photo"
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              className="cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground"
+              className="w-full min-w-0 max-w-full cursor-pointer text-xs file:mr-2 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-primary file:text-primary-foreground sm:text-sm sm:file:mr-3 sm:file:px-3 sm:file:text-sm"
             />
             {photoName && (
-              <span className="text-sm text-muted-foreground truncate max-w-[200px]">
+              <span className="max-w-full truncate text-sm text-muted-foreground sm:max-w-[200px]">
                 {photoName}
               </span>
             )}
@@ -259,24 +259,24 @@ export default function NewReply() {
             <img
               src={photoBase64}
               alt="Preview"
-              className="mt-2 rounded-md border max-h-40 object-contain"
+              className="mt-2 rounded-md border max-h-40 max-w-full object-contain"
             />
           )}
         </div>
 
         {/* Submit */}
-        <div className="flex gap-3 pt-2">
+        <div className="flex flex-wrap gap-3 pt-2">
           <button
             type="submit"
             disabled={createMutation.isPending}
-            className="bg-primary text-primary-foreground text-sm px-5 py-2 rounded-md disabled:opacity-50"
+            className="bg-primary text-primary-foreground text-sm px-5 py-2 rounded-md disabled:opacity-50 whitespace-nowrap"
           >
             {createMutation.isPending ? 'Submitting…' : 'Submit Reply'}
           </button>
           <button
             type="button"
             onClick={() => navigate('/responses')}
-            className="text-sm px-5 py-2 rounded-md border"
+            className="text-sm px-5 py-2 rounded-md border whitespace-nowrap"
           >
             Cancel
           </button>
